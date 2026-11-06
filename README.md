@@ -17,27 +17,6 @@ IBTrACS wind radii, and produces the paper's figures.
 * R package (data access): `gtropic` — `gtropic_data()` serves the published tables
   read by the `R` scripts below
 
-## 1. Data
-
-**raw**: GHSL population rasters, 1980–2030 in 5-year epochs (`GHSL_POP/`, 12 GeoTIFFs,
-30 arc-second); ADM2 boundaries from `geoboundaries.org` (`geoBoundariesCGAZ_ADM2.geojson`,
-49,349 units); IBTrACS v04r01 best tracks since 1980 (`ibtracs.since1980.list.v04r01.csv`);
-flood records (`groundsource_2026.parquet`); WHO region definitions (`who-regions.csv`)
-
-**intermediate**: `01_pop` — population rasters linearly interpolated to annual
-(`a_interpolated_pop_rasters`), aggregated to ADM2 (`b_pop_data_by_adm2`), with
-coverage-loss diagnostics (`b_pop_data_loss`) and population-weighted centroids
-(`c_pop_centroids`); `02_wind` — per-year ADM2 × storm wind exposure from the
-`stormwindmodel` best-track model (`a_best_track_data`) and the parallel banding
-from reported IBTrACS wind radii (`b_wind_radii_data`); `03_pop_centroids` — annual
-centroid coordinates as CSV
-
-**final**: the published G-TROPIC tables, one parquet per year — `01_pop`,
-`02_wind/{exposures, storm_metadata, zero_pairs}`, `03_flood`, `04_precip`, plus
-`metadata/adm2.parquet`. `read_data.R` reads one year of all tables.
-
-Project convention throughout: 34 kt = 17.4896 m/s, 64 kt = 32.9216 m/s (0.5144 m/s per knot).
-
 ## 2. Code
 
 **00_make_red_ramp**: derives a sequential red ramp matched step-for-step in OKLab
@@ -93,21 +72,6 @@ metrics, after Anderson et al. Figure 5, each panel normalised over its own peri
 
 **fig2_anderson_metrics**: Figure 2
 
-**fig_tc_exposure_map** / **fig_hurricane_exposure_map**: single-threshold global
-exposure maps at 34 kt and 64 kt
-
-**fig_radii_agreement** (+ `_frame`, `_strict`): wind-radii agreement by basin under
-each denominator
-
-**adm2_counts_{34,64}kt_1980_2025** / **exposing_storms_{34,64}kt_1980_2025** /
-**tracks_{34,64}kt_1980_2025**: exposure tallies, contributing storms, and their tracks
-
-**radii/**: per-storm agreement summaries, ADM2 × storm pairs, and the full 34 kt storm list
-
-**anderson/**: per-year ADM2 metric counts and period-of-record coverage
-
-**adm2_geom_rel.parquet**, **red_ramp.json**: cached map geometry and the derived red ramp
-
 ## 4. Sensitivity analysis
 
 Validation of the modelled wind against reported IBTrACS wind radii (scripts 05–08),
@@ -118,33 +82,6 @@ drives most of the apparent disagreement.
 ## Directory structure
 
 ``` md
-├── data
-│   ├── raw
-│   │   ├── GHSL_POP
-│   │   ├── geoBoundariesCGAZ_ADM2.geojson
-│   │   ├── ibtracs.since1980.list.v04r01.csv
-│   │   ├── groundsource_2026.parquet
-│   │   └── who-regions.csv
-│   ├── intermediate
-│   │   ├── 01_pop
-│   │   │   ├── a_interpolated_pop_rasters
-│   │   │   ├── b_pop_data_by_adm2
-│   │   │   ├── b_pop_data_loss
-│   │   │   └── c_pop_centroids
-│   │   ├── 02_wind
-│   │   │   ├── a_best_track_data
-│   │   │   └── b_wind_radii_data
-│   │   └── 03_pop_centroids
-│   ├── final
-│   │   ├── 01_pop
-│   │   ├── 02_wind
-│   │   │   ├── exposures
-│   │   │   ├── storm_metadata
-│   │   │   └── zero_pairs
-│   │   ├── 03_flood
-│   │   ├── 04_precip
-│   │   ├── metadata
-│   │   └── read_data.R
 ├── code
 │   ├── 00_make_red_ramp.py
 │   ├── 01_tally_exposure.py
@@ -164,18 +101,8 @@ drives most of the apparent disagreement.
 ├── output
 │   ├── fig1_global_and_case.{pdf,png}
 │   ├── fig2_anderson_metrics.{pdf,png}
-│   ├── fig_tc_exposure_map.{pdf,png}
-│   ├── fig_hurricane_exposure_map.{pdf,png}
-│   ├── fig_radii_agreement[_frame|_strict].{pdf,png}
 │   ├── adm2_counts_{34,64}kt_1980_2025.parquet
-│   ├── exposing_storms_{34,64}kt_1980_2025.parquet
 │   ├── tracks_{34,64}kt_1980_2025.parquet
-│   ├── adm2_geom_rel.parquet
-│   ├── red_ramp.json
-│   ├── radii
-│   ├── anderson
-│   ├── helene
-│   └── patricia
 ├── create_folder_structure.R
 ├── README.md
 ```
@@ -220,8 +147,3 @@ Scripts 01–04 depend on each other in order within a threshold; 06 requires 05
 
 ## Data availability
 
-
-### Access notes: 
-`data/raw` (≈5 GB) and `data/intermediate` (≈15 GB) are not tracked in git;
-they are rebuilt from the sources above, or the published `data/final` tables can be read
-directly through `gtropic`.
