@@ -65,6 +65,10 @@ tornado is dropped as US-only
 **13_make_figure2**: Figure 2 — average ADM2 exposures per decade under three hazard
 metrics, after Anderson et al. Figure 5, each panel normalised over its own period of record
 
+### Dependencies: 
+Scripts 01–04 depend on each other in order within a threshold; 06 requires 05;
+07–08 require 05; 11 requires 03, 10 and 14; 13 requires 03 and 12.
+
 ## 3. Output
 
 **fig1_global_and_case**: Figure 1
@@ -101,43 +105,12 @@ metrics, after Anderson et al. Figure 5, each panel normalised over its own peri
 ├── README.md
 ```
 
-## How to run
-
-``` sh
-git clone <repo_url>
-cd gtropic_paper
-
-# warm the gtropic cache once (all tables, 1980-2026)
-Rscript code/09_fetch_all_gtropic.R
-
-# global exposure maps, per threshold
-python3 code/00_make_red_ramp.py
-python3 code/01_tally_exposure.py 34 && python3 code/02_extract_tracks.py 34
-python3 code/01_tally_exposure.py 64 && python3 code/02_extract_tracks.py 64
-python3 code/03_prep_geom.py
-python3 code/04_make_figure.py 34
-python3 code/04_make_figure.py 64
-
-# wind-radii validation
-Rscript code/05_fetch_radii_agreement.R
-Rscript code/07_fixed_frame_agreement.R
-Rscript code/08_storm_list_34kt.R
-python3 code/06_plot_radii_agreement.py 20 fixed
-
-# figures
-Rscript code/10_fetch_helene.R && Rscript code/14_fetch_patricia.R
-python3 code/11_make_figure1.py
-Rscript code/12_tally_anderson_metrics.R
-python3 code/13_make_figure2.py
-```
-
-Scripts 01–04 depend on each other in order within a threshold; 06 requires 05;
-07–08 require 05; 11 requires 03, 10 and 14; 13 requires 03 and 12.
-
 ## Dependencies
 
-* R (≥ 4.3): `gtropic`, `dplyr`, `tidyr`, `arrow`, `here`
-* Python (≥ 3.11): `pandas`, `pyarrow`, `geopandas`, `shapely`, `numpy`, `matplotlib`
+* R 4.4.1: `gtropic`, `dplyr`, `tidyr`, `arrow`; `here` (only for `data/final/read_data.R`)
+* Python 3.13: `pandas`, `pyarrow`, `geopandas`, `pyogrio`, `shapely`, `numpy`, `matplotlib`
+
+Versions are those the analysis was run under, not minimum requirements.
 
 ## Data availability
 
