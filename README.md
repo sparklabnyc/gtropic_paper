@@ -14,8 +14,7 @@ IBTrACS wind radii, and produces the paper's figures.
 
 * Paper: [Insert link]
 * Repository: [Insert link]
-* R package (data access): `gtropic` — `gtropic_data()` serves the published tables
-  read by the `R` scripts below
+* R package: G-tropic [https://demo.dataverse.org/dataset.xhtml?persistentId=doi:10.70122/FK2/DDSYYD]
 
 ## 2. Code
 
@@ -73,11 +72,6 @@ metrics, after Anderson et al. Figure 5, each panel normalised over its own peri
 **fig2_anderson_metrics**: Figure 2
 
 ## 4. Sensitivity analysis
-
-Validation of the modelled wind against reported IBTrACS wind radii (scripts 05–08),
-reported under three denominators — fixed per-basin frame (Anderson's definition),
-per-storm frame, and strict ≥34 kt — because the choice of denominator, not the method,
-drives most of the apparent disagreement.
 
 ## Directory structure
 
