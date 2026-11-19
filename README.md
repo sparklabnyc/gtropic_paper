@@ -18,56 +18,31 @@ IBTrACS wind radii, and produces the paper's figures.
 
 ## 2. Code
 
-**00_make_red_ramp**: derives a sequential red ramp matched step-for-step in OKLab
-lightness to the 34 kt blue ramp, so the two exposure maps read at identical intensity
+All scripts are R and run from the repository root. Each figure script makes
+one figure and reads its data from `output/prep/`.
 
-**01_tally_exposure**: tallies ADM2 exposure events at a wind threshold, 1980–2025,
-and lists the storms responsible (`python3 code/01_tally_exposure.py 34|64`)
+**00_prep_exposure**: for every storm year 1980–2025, builds one table with a
+row per ADM2 and storm (distance, peak wind, window rain, flood), plus the storm
+list, track points and ADM2 polygons; writes `.rds` files to `output/prep/`
 
-**02_extract_tracks**: pulls full IBTrACS tracks for every storm with ≥1 exposure event
-at the threshold
+**01_fig1_global_and_cases**: Figure 1 — global ADM2 exposure counts at 34 and
+64 kt beside two worked cases, Hurricane Helene (2024) and Hurricane Patricia
+(2015), each in wind, precipitation and flood
 
-**03_prep_geom**: loads, simplifies and re-cuts the ADM2 polygons at the antimeridian
-so the map frame can be centred on an arbitrary meridian; caches the result
+**02_fig2_hazard_maps**: Figure 2 — average ADM2 exposures per decade under wind,
+rain and flood, after Anderson et al. (2020, EHP 128:107009) Figure 5
 
-**04_make_figure**: single-threshold global map of ADM2 exposure counts with
-contributing tracks, Equal Earth projection
+**03_fig3_radii_agreement**: Figure 3 — per-basin dot plots of the agreement
+between modelled wind and the IBTrACS wind radii, 2002–2025 (radii coverage
+begins 2002); the agreement shown is `fixed`, `frame` or `strict`; downloads the
+data itself and caches the storm summary in `output/prep/`
 
-**05_fetch_radii_agreement**: per-storm agreement between the modelled best-track wind
-and the IBTrACS wind radii in banding ADM2 units, 2002–2025 (radii coverage begins 2002),
-under two denominators — a fixed per-storm frame including true negatives (primary) and a
-strict ≥34 kt-by-either-method set (diagnostic)
+**04_fig4_jaccard_agreement**: Figure 4 — agreement between distance, wind, rain
+and flood exposure: one storm mapped (a) and a clustered heatmap of the Jaccard
+index for every storm exposing at least 1,000 ADM2 (b)
 
-**06_plot_radii_agreement**: per-basin dot plots of that agreement
-(`python3 code/06_plot_radii_agreement.py [top_n] [fixed|frame|strict]`)
-
-**07_fixed_frame_agreement**: replicates Anderson et al.'s *constant* denominator —
-a fixed per-basin set of ADM2 within 250 km of any track, 2002–2025 — the global analogue
-of her fixed eastern-US county set
-
-**08_storm_list_34kt**: complete, unfiltered list of every storm exposing ≥1 ADM2 to
-≥34 kt by either method, 2002–2025
-
-**09_fetch_all_gtropic**: warms the local `gtropic` cache with every published table,
-1980–2026; later scripts read from there
-
-**10_fetch_helene** / **14_fetch_patricia**: extract the two Figure 1 case storms —
-Hurricane Helene (2024, Atlantic) and Hurricane Patricia (2015, eastern Pacific) —
-with wind, precipitation, flood, population and track, linked under the package defaults
-
-**11_make_figure1**: Figure 1 — global ADM2 exposure counts beside the two worked cases,
-each in wind, precipitation and flood, with both wind thresholds outlined
-
-**12_tally_anderson_metrics**: tallies worldwide ADM2 exposure, 1980–2025, under four
-exposure metrics of Anderson et al. (2020, EHP 128:107009) — distance, rain, wind, flood;
-tornado is dropped as US-only
-
-**13_make_figure2**: Figure 2 — average ADM2 exposures per decade under three hazard
-metrics, after Anderson et al. Figure 5, each panel normalised over its own period of record
-
-### Dependencies: 
-Scripts 01–04 depend on each other in order within a threshold; 06 requires 05;
-07–08 require 05; 11 requires 03, 10 and 14; 13 requires 03 and 12.
+### Dependencies:
+Run 00 first; 01, 02 and 04 read its `.rds` files. 03 is standalone.
 
 ## 3. Output
 
@@ -75,40 +50,35 @@ Scripts 01–04 depend on each other in order within a threshold; 06 requires 05
 
 **fig2_anderson_metrics**: Figure 2
 
+**fig_radii_agreement**: Figure 3
+
+**fig4_jaccard_agreement**: Figure 4
+
 ## 4. Sensitivity analysis
 
 ## Directory structure
 
 ``` md
 ├── code
-│   ├── 00_make_red_ramp.py
-│   ├── 01_tally_exposure.py
-│   ├── 02_extract_tracks.py
-│   ├── 03_prep_geom.py
-│   ├── 04_make_figure.py
-│   ├── 05_fetch_radii_agreement.R
-│   ├── 06_plot_radii_agreement.py
-│   ├── 07_fixed_frame_agreement.R
-│   ├── 08_storm_list_34kt.R
-│   ├── 09_fetch_all_gtropic.R
-│   ├── 10_fetch_helene.R
-│   ├── 11_make_figure1.py
-│   ├── 12_tally_anderson_metrics.R
-│   ├── 13_make_figure2.py
-│   └── 14_fetch_patricia.R
+│   ├── 00_prep_exposure.R
+│   ├── 01_fig1_global_and_cases.R
+│   ├── 02_fig2_hazard_maps.R
+│   ├── 03_fig3_radii_agreement.R
+│   └── 04_fig4_jaccard_agreement.R
 ├── output
-│   ├── fig1_global_and_case.{pdf,png}
-│   ├── fig2_anderson_metrics.{pdf,png}
-│   ├── adm2_counts_{34,64}kt_1980_2025.parquet
-│   ├── tracks_{34,64}kt_1980_2025.parquet
+│   ├── fig1_global_and_case.png
+│   ├── fig2_anderson_metrics.png
+│   ├── fig_radii_agreement.png
+│   ├── fig4_jaccard_agreement.png
+│   └── prep
 ├── create_folder_structure.R
 ├── README.md
 ```
 
 ## Dependencies
 
-* R 4.4.1: `gtropic`, `dplyr`, `tidyr`, `arrow`; `here` (only for `data/final/read_data.R`)
-* Python 3.13: `pandas`, `pyarrow`, `geopandas`, `pyogrio`, `shapely`, `numpy`, `matplotlib`
+* R 4.4.1: `gtropic`, `dplyr`, `tidyr`, `sf`, `ggplot2`, `patchwork`,
+  `ggnewscale`, `rnaturalearth`, `scales`; font Avenir for the figures
 
 Versions are those the analysis was run under, not minimum requirements.
 

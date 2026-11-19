@@ -45,3 +45,6 @@ vignettes/*.pdf
 # mortality files
 data/mortality/
 /output
+
+# meteostat downloads
+data/meteostat/
