@@ -41,8 +41,18 @@ data itself and caches the storm summary in `output/prep/`
 and flood exposure: one storm mapped (a) and a clustered heatmap of the Jaccard
 index for every storm exposing at least 1,000 ADM2 (b)
 
+**05_table1_exposure_metrics**: Table 1 — the four exposure metrics (distance, wind,
+rain, flood) with their criteria, years, ADM2 exposed and exposures per year, plus a
+supplementary table of the same by storm basin
+
+**06_fig5_rain_vs_stations**: Figure 5 — G-TROPIC (ERA5-Land) storm rain against
+NOAA GHCN-Daily station rain in ADM2 spread across the basins, one scatter per ADM2
+(at most `country_cap` per country; station coverage outside the USA is thin);
+downloads the station inventory and per-station files into `data/ghcnd/`
+
 ### Dependencies:
-Run 00 first; 01, 02 and 04 read its `.rds` files. 03 is standalone.
+Run 00 first; 01, 02, 04, 05 and 06 read its `.rds` files. 03 is standalone.
+06 downloads about 100 MB of station files on first run.
 
 ## 3. Output
 
@@ -54,6 +64,11 @@ Run 00 first; 01, 02 and 04 read its `.rds` files. 03 is standalone.
 
 **fig4_jaccard_agreement**: Figure 4
 
+**fig5_rain_vs_stations**: Figure 5
+
+**table1_exposure_metrics**, **table_s_exposure_by_basin**: Table 1 and the
+supplementary table by basin (`.csv`)
+
 ## 4. Sensitivity analysis
 
 ## Directory structure
@@ -64,12 +79,17 @@ Run 00 first; 01, 02 and 04 read its `.rds` files. 03 is standalone.
 │   ├── 01_fig1_global_and_cases.R
 │   ├── 02_fig2_hazard_maps.R
 │   ├── 03_fig3_radii_agreement.R
-│   └── 04_fig4_jaccard_agreement.R
+│   ├── 04_fig4_jaccard_agreement.R
+│   ├── 05_table1_exposure_metrics.R
+│   └── 06_fig5_rain_vs_stations.R
 ├── output
 │   ├── fig1_global_and_case.png
 │   ├── fig2_anderson_metrics.png
 │   ├── fig_radii_agreement.png
 │   ├── fig4_jaccard_agreement.png
+│   ├── fig5_rain_vs_stations.png
+│   ├── table1_exposure_metrics.csv
+│   ├── table_s_exposure_by_basin.csv
 │   └── prep
 ├── create_folder_structure.R
 ├── README.md
@@ -78,7 +98,7 @@ Run 00 first; 01, 02 and 04 read its `.rds` files. 03 is standalone.
 ## Dependencies
 
 * R 4.4.1: `gtropic`, `dplyr`, `tidyr`, `sf`, `ggplot2`, `patchwork`,
-  `ggnewscale`, `rnaturalearth`, `scales`; font Avenir for the figures
+  `ggnewscale`, `rnaturalearth`, `scales`, `readr`; font Avenir for the figures
 
 Versions are those the analysis was run under, not minimum requirements.
 
