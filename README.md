@@ -48,7 +48,8 @@ supplementary table of the same by storm basin
 **06_fig5_rain_vs_stations**: Figure 5 — G-TROPIC (ERA5-Land) storm rain against
 NOAA GHCN-Daily station rain in ADM2 spread across the basins, one scatter per ADM2
 (at most `country_cap` per country; station coverage outside the USA is thin);
-downloads the station inventory and per-station files into `data/ghcnd/`
+downloads the station inventory and per-station files into `data/ghcnd/`;
+also writes a supplementary table of agreement between stations
 
 ### Dependencies:
 Run 00 first; 01, 02, 04, 05 and 06 read its `.rds` files. 03 is standalone.
@@ -65,6 +66,9 @@ Run 00 first; 01, 02, 04, 05 and 06 read its `.rds` files. 03 is standalone.
 **fig4_jaccard_agreement**: Figure 4
 
 **fig5_rain_vs_stations**: Figure 5
+
+**table_s_rain_station_agreement**: supplementary table of agreement within and
+between stations for the Figure 5 ADM2 (`.csv`)
 
 **table1_exposure_metrics**, **table_s_exposure_by_basin**: Table 1 and the
 supplementary table by basin (`.csv`)

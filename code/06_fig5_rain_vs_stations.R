@@ -40,6 +40,7 @@ max_files <- 8             # stations per ADM2 to download (longest records)
 station_first <- 2005     # stations must start by this year ...
 station_last <- 2015      # ... and run to at least this year
 rain_cut_mm <- 75         # exposure threshold, for the lines and agreement
+min_shared <- 30          # table: storms a station or pair of stations needs
 prep <- 'output/prep'     # data folder
 prep_years <- '1980_2025' # year range in the prep file names
 ghcn <- 'data/ghcnd'      # downloaded GHCN-Daily data
@@ -280,6 +281,46 @@ saveRDS(summary, paste0(prep, '/rain_station_summary.rds'))
 cat('\nagreement of G-TROPIC rain with stations\n')
 print(as.data.frame(summary), digits = 2)
 
+# ---- supplementary table: agreement within and between stations ----
+
+# each station against G-TROPIC, for stations with enough storms
+per_station <- station_storm %>% semi_join(summary, by = 'ADM2_ID') %>%
+  group_by(ADM2_ID, station) %>% filter(n() >= min_shared) %>%
+  summarise(rho = cor(rain_mm, station_mm, method = 'spearman'),
+            .groups = 'drop') %>%
+  group_by(ADM2_ID) %>%
+  summarise(rho_med = median(rho), rho_min = min(rho), rho_max = max(rho))
+
+# each pair of stations in an ADM2 against each other
+st_storm <- station_storm %>% semi_join(summary, by = 'ADM2_ID') %>%
+  select(ADM2_ID, STORM_ID, station, station_mm)
+between <- inner_join(st_storm, st_storm, by = c('ADM2_ID', 'STORM_ID'),
+                      suffix = c('_a', '_b'),
+                      relationship = 'many-to-many') %>%
+  filter(station_a < station_b) %>% group_by(ADM2_ID, station_a, station_b) %>%
+  filter(n() >= min_shared) %>%
+  summarise(rho = cor(station_mm_a, station_mm_b, method = 'spearman'),
+            .groups = 'drop') %>%
+  group_by(ADM2_ID) %>% summarise(pairs = n(), rho_between = median(rho))
+
+table_s2 <- summary %>% left_join(per_station, by = 'ADM2_ID') %>%
+  left_join(between, by = 'ADM2_ID') %>%
+  transmute(ADM2 = ADM2_NAME, Country = sub(' \\(country\\)', '', WHO_ENTITY),
+            Basin = basin, Storms = storms, Stations = stations,
+            `Rho, G-TROPIC and station mean` = sprintf('%.2f', rho),
+            `Rho, G-TROPIC and one station: median (range)` =
+              if_else(is.na(rho_med), '–',
+                      sprintf('%.2f (%.2f, %.2f)', rho_med, rho_min, rho_max)),
+            `Rho, between stations: median (pairs)` =
+              if_else(is.na(rho_between), '–',
+                      sprintf('%.2f (%d)', rho_between, pairs)),
+            `Same 75 mm class (%)` = sprintf('%.0f', 100 * same_class))
+saveRDS(table_s2, paste0(prep, '/table_s_rain_station_agreement.rds'))
+write.csv(table_s2, paste0(out, '/table_s_rain_station_agreement.csv'),
+          row.names = FALSE)
+cat('\nsupplementary table: agreement within and between stations\n')
+print(as.data.frame(table_s2), right = FALSE)
+
 # ---- plot: one small scatter per ADM2, one point per storm ----
 
 # panel titles: ADM2 and country in full, then storm and station counts
@@ -303,8 +344,7 @@ p <- ggplot(plot_data, aes(rain_mm, station_mm)) +
              linewidth = 0.4) +
   geom_hline(yintercept = rain_cut_mm, linetype = 2, colour = 'grey50',
              linewidth = 0.4) +
-  geom_point(shape = 21, size = 1.8, stroke = 0.3, fill = '#6da7ec',
-             colour = 'black', alpha = 0.8) +
+  geom_point(shape = 16, size = 2, colour = '#3987e5', alpha = 0.3) +
   geom_text(data = labels, aes(label = rho_text), x = Inf, y = -Inf,
             hjust = 1.1, vjust = -0.6, size = 11 / .pt, family = 'Avenir',
             inherit.aes = FALSE) +
