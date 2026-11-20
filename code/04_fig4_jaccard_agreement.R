@@ -1,11 +1,12 @@
 
-# Agreement between distance, wind, rain and flood exposure, per storm.
+# Agreement between distance, wind, rain and flood exposure: map and heatmap.
 
 library(dplyr)
 library(tidyr)
 library(sf)
-library(ggplot2)
 library(patchwork)
+library(ggnewscale)
+library(ggplot2)
 
 # ---- settings (edit here) ----
 
@@ -15,9 +16,10 @@ min_rain_mm <- 75         # rain: total mm in the storm window
 flood_rule <- 'prop_pop'  # flood rule: 'prop_pop', 'centroid' or 'any'
 min_flood_prop <- 0.10    # prop_pop cutoff
 years <- 2000:2025        # storm genesis years (flood starts in 2000)
-map_storm <- 'Matthew-2016'  # storm to map, as 'Name-YYYY'
-map_pad_deg <- 4          # map margin around the track (degrees)
-heat_min_adm2 <- 1000     # heatmap shows storms exposing this many ADM2
+map_storms <- c('Helene-2024', 'Patricia-2015')    # storms to map
+map_extents <- list(c(-95.5, -71.5, 19, 41.5),     # lon min, max, lat min, max
+                    c(-107.8, -90, 11.35, 29.25))
+top_n <- 10               # heatmap shows this many storms per basin, most ADM2
 prep <- 'output/prep'     # data folder
 prep_years <- '1980_2025' # year range in the prep file names
 out <- 'output'           # figure folder
@@ -90,88 +92,140 @@ jaccard <- exposed %>% distinct(STORM_ID) %>%
 saveRDS(jaccard, paste0(out, '/prep/jaccard_', min(years), '_', max(years),
                         '.rds'))
 
-# ---- panel a: one storm, ADM2 exposed under each metric ----
+# ---- figure 1: two storms, ADM2 exposed under each metric ----
 
-# the storm's id, track and the ADM2 near it
-map_id <- storms$STORM_ID[storms$STORM_NAME == map_storm]
-track <- tracks %>% filter(STORM_ID == map_id)
-near_ids <- pairs %>% filter(STORM_ID == map_id) %>% pull(ADM2_ID)
+land <- rnaturalearth::ne_countries(scale = 'medium', returnclass = 'sf') %>%
+  st_geometry()
+land_col <- '#e0ded7'
+# the colour of the exposed units, one for each metric
+metric_cols <- c(distance = '#e08a3c', wind = '#3987e5', rain = '#4ba277',
+                 flood = '#6a4696')
+metric_names <- c(distance = 'Distance', wind = paste0('Wind ≥', wind_kt,
+                                                      ' knots'),
+                  rain = paste0('Rain ≥', min_rain_mm, ' mm'),
+                  flood = 'Flood event')
 
-# one row per ADM2 and metric, flagged if exposed to this storm
-panel <- expand_grid(ADM2_ID = near_ids, metric = metrics) %>%
-  left_join(exposed %>% filter(STORM_ID == map_id) %>%
-              transmute(ADM2_ID, metric, hit = TRUE),
-            by = c('ADM2_ID', 'metric')) %>%
-  mutate(exposure = factor(if_else(coalesce(hit, FALSE), 'Exposed',
-                                   'Not exposed'),
-                           levels = c('Exposed', 'Not exposed')),
-         label = factor(metric, levels = metrics,
-                        labels = c('Distance-based', 'Wind-based',
-                                   'Rain-based', 'Flood-based')))
-map_data <- geometry %>% inner_join(panel, by = 'ADM2_ID')
-
-# bounding box of every exposed ADM2, so none is cut off
-hit_box <- st_bbox(filter(map_data, exposure == 'Exposed'))
-# map extent: the track plus a margin, stretched to hold all exposed ADM2
-ylim <- range(range(track$LAT) + c(-1, 1) * map_pad_deg,
-              hit_box[c('ymin', 'ymax')] + c(-0.5, 0.5))
-xrange <- range(track$LON, hit_box[c('xmin', 'xmax')] + c(-0.5, 0.5))
-# widen longitude so the panels are square (degrees shrink with latitude)
-xhalf <- max(diff(ylim) / 2 / cos(mean(ylim) * pi / 180), diff(xrange) / 2)
-xlim <- mean(xrange) + c(-1, 1) * xhalf
-
-# one panel per metric, exposed ADM2 coloured, track on top
-p_map <- ggplot(map_data) +
-  geom_sf(aes(fill = exposure), colour = NA) +
-  geom_path(data = track, aes(LON, LAT), colour = '#5f6b76', linewidth = 0.4) +
-  facet_wrap(~ label, nrow = 2) +
-  scale_fill_manual(values = c('Exposed' = '#3987e5',
-                               'Not exposed' = '#dde1e4')) +
-  coord_sf(xlim = xlim, ylim = ylim, expand = FALSE) +
-  labs(caption = map_storm) +
-  # plot style: void theme, Avenir 11 pt, plain black text, bottom legend
-  theme_void(base_size = 11, base_family = 'Avenir') +
+# plot style: void theme, Avenir 11 pt, letters inside the maps, no legends
+theme_map <- theme_void(base_size = 11, base_family = 'Avenir') +
   theme(text = element_text(family = 'Avenir', size = 11, face = 'plain',
                             colour = 'black'),
-        strip.text = element_text(family = 'Avenir', size = 11, hjust = 0,
-                                  margin = margin(4, 4, 4, 4)),
-        plot.caption = element_text(hjust = 0),
-        legend.position = 'bottom', legend.title = element_blank(),
-        legend.key = element_blank(), plot.margin = margin(10, 10, 10, 10),
-        panel.background = element_rect(fill = '#f7f8f9', colour = NA))
+        legend.position = 'none', plot.margin = margin(4, 4, 4, 4),
+        plot.tag = element_text(family = 'Avenir', size = 11, hjust = 0,
+                                vjust = 1),
+        plot.tag.position = c(0.02, 0.98), plot.tag.location = 'panel',
+        panel.background = element_rect(fill = '#eef2f6', colour = '#c9c7c0',
+                                        linewidth = 0.6 / .pt))
 
-# ---- panel b: agreement between metrics, one row per storm ----
+# one map per storm and metric, exposed units coloured, track on top
+map_panels <- list()
+for (i in seq_along(map_storms)) {
+  ext <- map_extents[[i]]
+  sid <- storms$STORM_ID[storms$STORM_NAME == map_storms[i]]
+  track <- tracks %>% filter(STORM_ID == sid) %>% arrange(ISO_TIME)
+  near_ids <- pairs %>% filter(STORM_ID == sid) %>% pull(ADM2_ID)
+  for (j in seq_along(metrics)) {
+    hit_ids <- exposed %>% filter(STORM_ID == sid, metric == metrics[j]) %>%
+      pull(ADM2_ID)
+    sel <- geometry %>% filter(ADM2_ID %in% near_ids) %>%
+      mutate(hit = ADM2_ID %in% hit_ids)
+    map_panels[[length(map_panels) + 1]] <- ggplot() +
+      geom_sf(data = land, fill = land_col, colour = NA) +
+      geom_sf(data = filter(sel, hit), fill = metric_cols[[metrics[j]]],
+              colour = 'white', linewidth = 0.08) +
+      # white casing keeps the track clear of the units
+      geom_path(data = track, aes(LON, LAT), colour = 'white',
+                linewidth = 2.6 / .pt) +
+      geom_path(data = track, aes(LON, LAT), colour = 'black',
+                linewidth = 1 / .pt) +
+      coord_sf(xlim = ext[1:2], ylim = ext[3:4], expand = FALSE) +
+      labs(tag = paste0(letters[(i - 1) * length(metrics) + j], '  ',
+                        metric_names[[metrics[j]]])) + theme_map
+  }
+}
 
-# storms shown, with one jaccard column per pair of metrics
+# a rotated row label for each storm
+row_label <- function(txt) {
+  ggplot() + annotate('text', x = 0, y = 0, label = txt, angle = 90,
+                      size = 11 / .pt, family = 'Avenir') + theme_void()
+}
+
+# two rows of four maps, a label for each storm
+labels <- paste('Hurricane', sub('-.*', '', map_storms))
+p_map <- wrap_plots(row_label(labels[1]), map_panels[[1]], map_panels[[2]],
+                    map_panels[[3]], map_panels[[4]], row_label(labels[2]),
+                    map_panels[[5]], map_panels[[6]], map_panels[[7]],
+                    map_panels[[8]], ncol = 5, widths = c(0.06, 1, 1, 1, 1))
+
+# ---- figure 2: agreement between metrics, one heatmap per basin ----
+
 pair_labels <- c(distance_wind = 'Distance, wind',
                  distance_rain = 'Distance, rain', rain_wind = 'Rain, wind',
                  distance_flood = 'Distance, flood', flood_rain = 'Flood, rain',
                  flood_wind = 'Flood, wind')
-heat_wide <- jaccard %>% filter(n_any >= heat_min_adm2) %>%
-  mutate(pair = paste(metric_a, metric_b, sep = '_')) %>%
-  select(STORM_ID, STORM_NAME, pair, jaccard) %>%
-  pivot_wider(names_from = pair, values_from = jaccard)
+basins <- tibble(basin = c('AL', 'EP', 'WP', 'IO', 'SH'),
+                 name = c('North Atlantic', 'Eastern North Pacific',
+                          'Western North Pacific', 'North Indian Ocean',
+                          'Southern Hemisphere'))
 
-# order storms by clustering their jaccard values, undefined counted as 0
-heat_matrix <- heat_wide %>% select(all_of(names(pair_labels))) %>%
-  as.matrix() %>% replace(is.na(.), 0)
-storm_order <- heat_wide$STORM_NAME[hclust(dist(heat_matrix))$order]
+# storms with a jaccard index for every pair of metrics
+defined <- jaccard %>% group_by(STORM_ID) %>%
+  summarise(all_defined = !any(is.na(jaccard)))
 
-# left part: jaccard index for every storm and pair, grey if undefined
-heat_jaccard <- heat_wide %>%
-  pivot_longer(all_of(names(pair_labels)), names_to = 'pair',
-               values_to = 'jaccard') %>%
-  mutate(pair = factor(pair, levels = names(pair_labels),
-                       labels = pair_labels),
-         storm = factor(STORM_NAME, levels = rev(storm_order)))
+# the top_n of these storms in each basin with the most ADM2 exposed
+top <- counts %>% semi_join(filter(defined, all_defined), by = 'STORM_ID') %>%
+  left_join(select(storms, STORM_ID, basin), by = 'STORM_ID') %>%
+  mutate(basin = recode(basin, CP = 'EP')) %>%
+  inner_join(basins, by = 'basin') %>% group_by(basin) %>%
+  slice_max(n_any, n = top_n, with_ties = FALSE) %>% ungroup()
 
-# right part: number of ADM2 exposed under any metric, one column
-heat_counts <- counts %>% filter(n_any >= heat_min_adm2) %>%
-  mutate(storm = factor(STORM_NAME, levels = rev(storm_order)),
-         metric = 'Any metric')
+# jaccard index for each of these storms and pair of metrics
+heat <- jaccard %>% inner_join(select(top, STORM_ID, name), by = 'STORM_ID') %>%
+  mutate(pair = factor(paste(metric_a, metric_b, sep = '_'),
+                       levels = names(pair_labels), labels = pair_labels),
+         name = factor(name, levels = basins$name))
 
-# plot style: classic theme, Avenir 11 pt, thin ticks, no grid, bottom legend
-theme_heat <- theme_classic(base_size = 11, base_family = 'Avenir') +
+# order storms within each basin by their mean jaccard
+storm_order <- heat %>% group_by(name, STORM_ID) %>%
+  summarise(mean_j = mean(jaccard), .groups = 'drop') %>%
+  arrange(name, mean_j) %>% mutate(storm = factor(STORM_ID, levels = STORM_ID))
+heat <- heat %>% inner_join(select(storm_order, STORM_ID, storm),
+                            by = 'STORM_ID')
+
+# one more column: the ADM2 exposed under any metric
+x_levels <- c(pair_labels, 'Any metric')
+heat_counts <- top %>% inner_join(select(storm_order, STORM_ID, storm),
+                                  by = 'STORM_ID') %>%
+  mutate(pair = factor('Any metric', levels = x_levels),
+         name = factor(name, levels = basins$name))
+heat <- mutate(heat, pair = factor(pair, levels = x_levels))
+
+# one panel per basin, a tile for every storm and pair, then the count column
+p_heat <- ggplot() +
+  geom_tile(data = heat, aes(pair, storm, fill = jaccard),
+            colour = 'white', linewidth = 0.2) +
+  facet_wrap(~ name, ncol = 3, scales = 'free_y', axes = 'all_x') +
+  scale_y_discrete(labels = setNames(heat$STORM_NAME, heat$STORM_ID)) +
+  scale_fill_viridis_c(option = 'magma', direction = -1, limits = c(0, 1),
+                       name = 'Jaccard index',
+                       guide = guide_colourbar(
+                         order = 1, title.position = 'top',
+                         direction = 'horizontal',
+                         theme = theme(legend.key.width = unit(5, 'cm'),
+                                       legend.key.height = unit(0.25, 'cm')))) +
+  # greyscale tiles for the count column, with their own colour scale
+  new_scale_fill() +
+  geom_tile(data = heat_counts, aes(pair, storm, fill = n_any),
+            colour = 'white', linewidth = 0.2) +
+  scale_fill_gradient(low = 'grey90', high = 'grey10',
+                      name = 'ADM2 exposed under any metric',
+                      guide = guide_colourbar(
+                        order = 2, title.position = 'top',
+                        direction = 'horizontal',
+                        theme = theme(legend.key.width = unit(5, 'cm'),
+                                      legend.key.height = unit(0.25, 'cm')))) +
+  labs(x = NULL, y = NULL) +
+  # plot style: classic theme, Avenir 11 pt, thin ticks, no grid
+  theme_classic(base_size = 11, base_family = 'Avenir') +
   theme(text = element_text(family = 'Avenir', size = 11, face = 'plain',
                             colour = 'black'),
         axis.text = element_text(family = 'Avenir', size = 11,
@@ -179,32 +233,21 @@ theme_heat <- theme_classic(base_size = 11, base_family = 'Avenir') +
         axis.text.x = element_text(angle = 45, hjust = 1),
         axis.line = element_blank(),
         axis.ticks = element_line(linewidth = 0.25 / .pt, colour = 'black'),
-        legend.position = 'bottom', legend.key = element_blank())
+        strip.text = element_text(family = 'Avenir', size = 11, hjust = 0,
+                                  margin = margin(4, 4, 4, 4)),
+        strip.background = element_blank(), strip.clip = 'off',
+        panel.grid = element_blank(), panel.spacing.x = unit(0.5, 'cm'),
+        plot.margin = margin(5.5, 15, 5.5, 5.5),
+        legend.position = 'inside', legend.position.inside = c(0.84, 0.3),
+        legend.box = 'vertical', legend.box.just = 'left',
+        legend.text = element_text(family = 'Avenir', size = 11),
+        legend.title = element_text(family = 'Avenir', size = 11),
+        legend.key = element_blank())
 
-# jaccard heatmap, one row per storm
-p_jaccard <- ggplot(heat_jaccard, aes(pair, storm, fill = jaccard)) +
-  geom_tile(colour = 'white', linewidth = 0.2) +
-  scale_fill_viridis_c(option = 'magma', direction = -1, limits = c(0, 1),
-                       na.value = 'grey60', name = 'Jaccard index') +
-  guides(fill = guide_colourbar(title.position = 'top')) +
-  labs(x = NULL, y = NULL) + theme_heat
+# ---- save: the map, then the heatmaps ----
 
-# counts heatmap, same rows, no storm names, in greyscale
-p_counts <- ggplot(heat_counts, aes(metric, storm, fill = n_any)) +
-  geom_tile(colour = 'white', linewidth = 0.2) +
-  scale_fill_gradient(low = 'grey90', high = 'grey10', name = 'ADM2 exposed') +
-  guides(fill = guide_colourbar(title.position = 'top')) +
-  labs(x = NULL, y = NULL) + theme_heat +
-  theme(axis.text.y = element_blank(), axis.ticks.y = element_blank())
-
-# the two heatmap parts side by side, one legend row below
-p_heat <- p_jaccard + p_counts + plot_layout(widths = c(6, 1),
-                                             guides = 'collect') &
-  theme(legend.position = 'bottom')
-
-# ---- figure: map on the left, heatmap on the right ----
-
-p <- wrap_plots(p_map, wrap_elements(full = p_heat), widths = c(2, 1)) +
-  plot_annotation(tag_levels = 'a')
-ggsave(paste0(out, '/fig4_jaccard_agreement.png'), p, width = 9, height = 9,
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+ggsave(paste0(out, '/fig_exposure_map.png'), p_map, width = 9, height = 4.9,
        dpi = 300, bg = 'white')
+ggsave(paste0(out, '/fig4_jaccard_agreement.png'), p_heat, width = 9,
+       height = 8, dpi = 300, bg = 'white')

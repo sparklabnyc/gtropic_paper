@@ -4,6 +4,7 @@
 library(dplyr)
 library(sf)
 library(ggplot2)
+library(patchwork)
 
 # ---- settings (edit here) ----
 
@@ -13,8 +14,8 @@ wind_years <- c(1980, 2025)   # period of record for wind
 rain_years <- c(1980, 2025)   # period of record for rain
 flood_years <- c(2016, 2025)  # period of record for flood (stable detection)
 breaks <- c(0, 1, 2, 3, 4, 6, 8, 12, 16, 24, Inf)  # exposures per decade
-lat_n <- 68                   # map frame: north edge
-lat_s <- -58                  # map frame: south edge
+lat_n <- 54                   # map frame: north edge
+lat_s <- -42                  # map frame: south edge
 prep <- 'output/prep'         # data folder
 prep_years <- '1980_2025'     # year range in the data file names
 out <- 'output'               # figure folder
@@ -23,55 +24,54 @@ out <- 'output'               # figure folder
 
 wind_ms <- round(wind_kt * 0.5144, 4)
 eqearth <- '+proj=eqearth'
-ramp <- c('#f4e8d8', '#f0cfa0', '#e9ab6b', '#dd8246', '#c75c33', '#a63c2b',
-          '#7d2622', '#511a1a')
+# one colour ramp for each hazard, as in the case storm figure
+ramps <- list(wind = c('#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#1c5cab',
+                       '#0d366b'),
+              rain = c('#e4f1e8', '#b9ddc4', '#83c39b', '#4ba277', '#227d5c',
+                       '#0c5240'),
+              flood = c('#ece7f3', '#cfc3e3', '#ad99cf', '#8a6bb5', '#6a4696',
+                        '#472a6b'))
 bin_labels <- c('>0–1', '1–2', '2–3', '3–4', '4–6', '6–8', '8–12', '12–16',
                 '16–24', '24+')
 land_col <- '#e0ded7'
 pairs <- readRDS(paste0(prep, '/pairs_', prep_years, '.rds'))
 geometry <- readRDS(paste0(prep, '/geometry_', prep_years, '.rds'))
+tracks <- readRDS(paste0(prep, '/tracks_', prep_years, '.rds'))
 
 # ---- exposures per decade for each hazard ----
 
-rates <- bind_rows(
+# exposed ADM2-storm pairs under each hazard, inside its period of record
+exposed <- bind_rows(
   # wind: modelled peak wind at or above the threshold
   pairs %>% filter(max_wind_ms >= wind_ms,
                    between(season, wind_years[1], wind_years[2])) %>%
-    count(ADM2_ID) %>%
     mutate(metric = 'wind', decades = (diff(wind_years) + 1) / 10),
   # rain: window total at or above the threshold
   pairs %>% filter(rain_mm >= rain_cut_mm,
                    between(season, rain_years[1], rain_years[2])) %>%
-    count(ADM2_ID) %>%
     mutate(metric = 'rain', decades = (diff(rain_years) + 1) / 10),
   # flood: at least one flood event starting in the window
   pairs %>% filter(flood_events >= 1,
                    between(season, flood_years[1], flood_years[2])) %>%
-    count(ADM2_ID) %>%
-    mutate(metric = 'flood', decades = (diff(flood_years) + 1) / 10)) %>%
-  # storms per decade of the record, in the classes of the legend
+    mutate(metric = 'flood', decades = (diff(flood_years) + 1) / 10))
+
+# storms per decade of the record, in the classes of the legend
+rates <- exposed %>% count(ADM2_ID, metric, decades) %>%
   mutate(rate = n / decades,
          bin = cut(rate, breaks, labels = bin_labels, right = FALSE))
 cat('\nADM2 exposed at least once, and exposures per decade\n')
 print(rates %>% group_by(metric) %>%
         summarise(adm2 = n(), max = max(rate), median = median(rate)))
 
-# ---- panel titles, years and counts ----
+# ---- panels, one letter each ----
 
-panels <- tibble(metric = c('wind', 'rain', 'flood'),
-                 title = c(paste0('a  Wind: sustained wind of ', wind_kt,
-                                  ' kt or more'),
-                           paste0('b  Rain: ', rain_cut_mm, ' mm or more, ',
-                                  '-2 to +1 days, track within 500 km'),
-                           paste0('c  Flood: event starting in the window, ',
-                                  'track within 500 km')),
-                 span = c(paste(wind_years, collapse = '–'),
-                          paste(rain_years, collapse = '–'),
-                          paste(flood_years, collapse = '–'))) %>%
-  left_join(count(rates, metric, name = 'n_adm2'), by = 'metric') %>%
-  mutate(title = factor(title, levels = title),
-         note = paste0(span, '\n', format(n_adm2, big.mark = ','),
-                       ' ADM2 exposed at least once'))
+panels <- tibble(metric = factor(c('wind', 'rain', 'flood'),
+                                 levels = c('wind', 'rain', 'flood')),
+                 letter = letters[1:3],
+                 # what each hazard is, for the title of its colour bar
+                 what = c(paste0('Wind ≥', wind_kt, ' knots'),
+                          paste0('Rain ≥', rain_cut_mm, ' mm'),
+                          'Flood event'))
 
 # ---- map frame, graticule, land and exposed ADM2, in Equal Earth ----
 
@@ -89,43 +89,72 @@ land <- rnaturalearth::ne_countries(scale = 'medium', returnclass = 'sf') %>%
 hits <- geometry %>% filter(ADM2_ID %in% rates$ADM2_ID) %>%
   st_transform(eqearth) %>%
   inner_join(select(rates, ADM2_ID, metric, bin), by = 'ADM2_ID') %>%
-  left_join(select(panels, metric, title), by = 'metric')
+  mutate(metric = factor(metric, levels = levels(panels$metric)),
+         class = as.integer(bin))
 box <- st_bbox(frame)
+
+# tracks of the storms that exposed an ADM2 under each hazard, cut at 180
+trk <- list()
+for (m in c('wind', 'rain', 'flood')) {
+  trk[[m]] <- tracks %>%
+    filter(STORM_ID %in% exposed$STORM_ID[exposed$metric == m]) %>%
+    arrange(STORM_ID, ISO_TIME) %>% group_by(STORM_ID) %>%
+    mutate(lon = ((LON + 180) %% 360) - 180,
+           seg = cumsum(abs(lon - lag(lon, default = first(lon))) > 180)) %>%
+    group_by(STORM_ID, seg) %>% filter(n() > 1) %>% ungroup() %>%
+    st_as_sf(coords = c('lon', 'LAT'), crs = 4326) %>%
+    group_by(STORM_ID, seg) %>% summarise(do_union = FALSE) %>%
+    st_cast('LINESTRING') %>% st_transform(eqearth)
+}
 
 # ---- plot ----
 
-# three maps stacked, exposed ADM2 coloured by class
-p <- ggplot() +
-  geom_sf(data = frame, fill = '#f7f8f9', colour = '#c9c7c0',
-          linewidth = 0.6 / .pt) +
-  geom_sf(data = grid, colour = 'white', linewidth = 0.5 / .pt) +
-  geom_sf(data = land, fill = land_col, colour = NA) +
-  geom_sf(data = hits, aes(fill = bin), colour = NA) +
-  geom_text(data = panels, aes(x = box['xmax'], y = box['ymin'] + 4e5,
-                               label = note), hjust = 1, vjust = 0,
-            size = 11 / .pt, family = 'Avenir', lineheight = 1) +
-  facet_wrap(~ title, ncol = 1) +
-  scale_fill_manual(values = c(none = land_col,
-                               setNames(colorRampPalette(ramp)(10),
-                                        bin_labels)),
-                    limits = c('none', bin_labels), drop = FALSE,
-                    name = 'Average ADM2 exposures per decade') +
-  guides(fill = guide_legend(nrow = 1, title.position = 'top',
-                             label.position = 'bottom')) +
-  coord_sf(crs = st_crs(eqearth), xlim = box[c('xmin', 'xmax')],
-           ylim = box[c('ymin', 'ymax')], expand = FALSE, datum = NA) +
-  # plot style: void theme, Avenir 11 pt, plain black text, bottom legend
-  theme_void(base_size = 11, base_family = 'Avenir') +
-  theme(text = element_text(family = 'Avenir', size = 11, face = 'plain',
-                            colour = 'black'),
-        strip.text = element_text(family = 'Avenir', size = 11, hjust = 0,
-                                  margin = margin(4, 4, 4, 4)),
-        legend.position = 'bottom', legend.key.width = unit(1.4, 'cm'),
-        legend.key.height = unit(0.3, 'cm'),
-        plot.margin = margin(10, 10, 10, 10))
+# thin colour bar, as in the other figures
+bar <- theme(legend.key.width = unit(6, 'cm'),
+             legend.key.height = unit(0.25, 'cm'))
+w <- diff(box[c('xmin', 'xmax')])
+h <- diff(box[c('ymin', 'ymax')])
 
-# page height from the map shape: three maps, titles and a legend strip
-map_ratio <- diff(box[c('xmin', 'xmax')]) / diff(box[c('ymin', 'ymax')])
-page_h <- 0.8 + 3 * (9 * 0.95 / map_ratio + 0.35)
+# one map per hazard, exposed ADM2 coloured by class, tracks underneath
+maps <- list()
+for (i in seq_len(nrow(panels))) {
+  m <- as.character(panels$metric[i])
+  maps[[i]] <- ggplot() +
+    geom_sf(data = frame, fill = '#f7f8f9', colour = '#c9c7c0',
+            linewidth = 0.6 / .pt) +
+    geom_sf(data = grid, colour = 'white', linewidth = 0.5 / .pt) +
+    geom_sf(data = land, fill = land_col, colour = NA) +
+    geom_sf(data = trk[[m]], colour = '#5f6b76', linewidth = 0.2 / .pt,
+            alpha = 0.17) +
+    geom_sf(data = filter(hits, metric == m), aes(fill = class),
+            colour = NA) +
+    annotate('text', x = box['xmin'] + 0.02 * w, y = box['ymax'] - 0.02 * h,
+             label = panels$letter[i], hjust = 0, vjust = 1, size = 11 / .pt,
+             family = 'Avenir') +
+    scale_fill_stepsn(colours = colorRampPalette(ramps[[m]])(10),
+                      breaks = seq(1.5, 9.5),
+                      labels = c(1, 2, 3, 4, 6, 8, 12, 16, 24),
+                      limits = c(0.5, 10.5),
+                      name = paste0(panels$what[i],
+                                    ': average ADM2 exposures per decade'),
+                      guide = guide_coloursteps(even.steps = TRUE,
+                                                title.position = 'top',
+                                                direction = 'horizontal',
+                                                theme = bar)) +
+    coord_sf(crs = st_crs(eqearth), xlim = box[c('xmin', 'xmax')],
+             ylim = box[c('ymin', 'ymax')], expand = FALSE, datum = NA) +
+    # plot style: void theme, Avenir 11 pt, plain black text
+    theme_void(base_size = 11, base_family = 'Avenir') +
+    theme(text = element_text(family = 'Avenir', size = 11, face = 'plain',
+                              colour = 'black'),
+          legend.position = 'inside', legend.position.inside = c(0.27, 0.11),
+          legend.title = element_text(hjust = 0.5),
+          legend.key = element_blank(), plot.margin = margin(4, 4, 4, 4))
+}
+p <- wrap_plots(maps, ncol = 1)
+
+# page height from the map shape: three maps and their gaps
+map_ratio <- w / h
+page_h <- 3 * (9 / map_ratio) + 0.3
 ggsave(paste0(out, '/fig2_anderson_metrics.png'), p, width = 9,
        height = page_h, dpi = 300, bg = 'white')

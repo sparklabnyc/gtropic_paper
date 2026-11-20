@@ -6,7 +6,7 @@ library(gtropic)
 library(dplyr)
 library(tidyr)
 library(ggplot2)
-library(patchwork)
+
 
 # ---- settings (edit here) ----
 
@@ -144,20 +144,7 @@ fill_scale <- scale_fill_gradientn(
   limits = c(1, vmax), breaks = c(1, 100, 500, 1000),
   name = 'ADM2 with modelled winds\nof 34 knots or more')
 
-# a: one dot per storm against the number of ADM2 at 34 kt, all basins
-p_all <- ggplot(filter(storms, n_mod34 >= 1), aes(n_mod34, pct)) +
-  geom_point(aes(fill = n_mod34), shape = 21, size = 1.8, stroke = 0.2,
-             colour = 'black', alpha = 0.8) +
-  geom_smooth(method = 'loess', formula = y ~ x, se = FALSE,
-              colour = 'black', linewidth = 0.4) +
-  fill_scale + guides(fill = 'none') +
-  scale_x_continuous(trans = scales::pseudo_log_trans(base = 10),
-                     breaks = c(1, 10, 100, 1000)) +
-  labs(x = 'ADM2 at 34 knots or more',
-       y = 'Percent of ADM2\nin the same band') +
-  theme_fig
-
-# b: the largest storms of each basin, one dot per storm
+# the largest storms of each basin, one dot per storm
 p_dots <- ggplot(top, aes(pct, storm)) +
   geom_segment(aes(x = lo, xend = 100, yend = storm), colour = 'grey85',
                linewidth = 0.25) +
@@ -179,9 +166,7 @@ p_dots <- ggplot(top, aes(pct, storm)) +
         legend.title = element_text(family = 'Avenir', size = 11),
         legend.key = element_blank())
 
-# the scatter is not aligned with the panels below, so its label stays close
-p_radii <- wrap_elements(full = p_all) / p_dots +
-  plot_layout(heights = c(1, 2.3))
+p_radii <- p_dots
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
 ggsave(paste0(out, '/fig_radii_agreement.png'), p_radii, width = 9,
-       height = 9, dpi = 300, bg = 'white')
+       height = 5.8, dpi = 300, bg = 'white')

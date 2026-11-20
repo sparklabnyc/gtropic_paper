@@ -344,7 +344,7 @@ p <- ggplot(plot_data, aes(rain_mm, station_mm)) +
              linewidth = 0.4) +
   geom_hline(yintercept = rain_cut_mm, linetype = 2, colour = 'grey50',
              linewidth = 0.4) +
-  geom_point(shape = 16, size = 2, colour = '#3987e5', alpha = 0.3) +
+  geom_point(shape = 16, size = 2, colour = '#4ba277', alpha = 0.3) +
   geom_text(data = labels, aes(label = rho_text), x = Inf, y = -Inf,
             hjust = 1.1, vjust = -0.6, size = 11 / .pt, family = 'Avenir',
             inherit.aes = FALSE) +
