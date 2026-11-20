@@ -206,5 +206,5 @@ p_heat <- p_jaccard + p_counts + plot_layout(widths = c(6, 1),
 
 p <- wrap_plots(p_map, wrap_elements(full = p_heat), widths = c(2, 1)) +
   plot_annotation(tag_levels = 'a')
-ggsave(paste0(out, '/fig4_jaccard_agreement.png'), p, width = 13, height = 10,
+ggsave(paste0(out, '/fig4_jaccard_agreement.png'), p, width = 9, height = 9,
        dpi = 300, bg = 'white')

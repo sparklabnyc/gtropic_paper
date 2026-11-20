@@ -323,7 +323,7 @@ print(as.data.frame(table_s2), right = FALSE)
 
 # ---- plot: one small scatter per ADM2, one point per storm ----
 
-# panel titles: ADM2 and country in full, then storm and station counts
+# panel titles on 2 lines: ADM2 and country, then storm and station counts
 labels <- summary %>%
   mutate(name = if_else(nchar(ADM2_NAME) > 22,
                         paste0(substr(ADM2_NAME, 1, 21), '…'), ADM2_NAME),
@@ -352,8 +352,10 @@ p <- ggplot(plot_data, aes(rain_mm, station_mm)) +
               linewidth = 0.4) +
   geom_blank(data = limits, aes(x = v, y = v), inherit.aes = FALSE) +
   facet_wrap(~ label, scales = 'free', ncol = 3) +
-  scale_x_continuous(expand = expansion(mult = 0.03)) +
-  scale_y_continuous(expand = expansion(mult = 0.03)) +
+  scale_x_continuous(expand = expansion(mult = 0.03),
+                     breaks = scales::breaks_extended(n = 4)) +
+  scale_y_continuous(expand = expansion(mult = 0.03),
+                     breaks = scales::breaks_extended(n = 4)) +
   labs(x = 'Rain (mm) from G-TROPIC (ERA5-Land)',
        y = 'Rain (mm) from ground stations') +
   # plot style: classic theme, Avenir 11 pt, thin axes, no grid
@@ -369,6 +371,6 @@ p <- ggplot(plot_data, aes(rain_mm, station_mm)) +
         strip.background = element_blank(), panel.grid = element_blank(),
         plot.margin = margin(10, 16, 10, 10), aspect.ratio = 1,
         panel.spacing = unit(1.2, 'lines'))
-ggsave(paste0(out, '/fig5_rain_vs_stations.png'), p, width = 10,
-       height = 3.2 * ceiling(nrow(labels) / 3) + 0.4,
+ggsave(paste0(out, '/fig5_rain_vs_stations.png'), p, width = 9,
+       height = 2.9 * ceiling(nrow(labels) / 3) + 0.4,
        dpi = 300, bg = 'white')

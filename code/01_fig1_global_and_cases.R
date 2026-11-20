@@ -255,5 +255,5 @@ row_1 <- wrap_plots(p_world[[1]], wrap_elements(full = p_cases[[1]]),
 row_2 <- wrap_plots(p_world[[2]], wrap_elements(full = p_cases[[2]]),
                     widths = c(2.25, 3))
 p <- row_1 / row_2
-ggsave(paste0(out, '/fig1_global_and_case.png'), p, width = 17.4,
-       height = 8.6, dpi = 300, bg = 'white')
+ggsave(paste0(out, '/fig1_global_and_case.png'), p, width = 9,
+       height = 6.75, dpi = 300, bg = 'white')

@@ -32,10 +32,13 @@ list, track points and ADM2 polygons; writes `.rds` files to `output/prep/`
 **02_fig2_hazard_maps**: Figure 2 — average ADM2 exposures per decade under wind,
 rain and flood, after Anderson et al. (2020, EHP 128:107009) Figure 5
 
-**03_fig3_radii_agreement**: Figure 3 — per-basin dot plots of the agreement
-between modelled wind and the IBTrACS wind radii, 2002–2025 (radii coverage
-begins 2002); the agreement shown is `fixed`, `frame` or `strict`; downloads the
-data itself and caches the storm summary in `output/prep/`
+**03_fig3_radii_agreement**: Figure 3 — agreement between modelled wind and the
+IBTrACS wind radii, 2002–2025 (radii coverage begins 2002): for each storm, the
+percent of the ADM2 within `reach_km` (500) of its track placed in the same wind
+band by both; one dot per storm against the number of ADM2 at 34 knots or more,
+all basins together (a), and the `top_n` storms with the most ADM2 at 34 knots
+or more in each basin (b), coloured by that number; downloads the data itself and
+caches the storm summary in `output/prep/`
 
 **04_fig4_jaccard_agreement**: Figure 4 — agreement between distance, wind, rain
 and flood exposure: one storm mapped (a) and a clustered heatmap of the Jaccard

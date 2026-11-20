@@ -126,6 +126,6 @@ p <- ggplot() +
 
 # page height from the map shape: three maps, titles and a legend strip
 map_ratio <- diff(box[c('xmin', 'xmax')]) / diff(box[c('ymin', 'ymax')])
-page_h <- 0.8 + 3 * (8.6 * 0.95 / map_ratio + 0.35)
-ggsave(paste0(out, '/fig2_anderson_metrics.png'), p, width = 8.6,
+page_h <- 0.8 + 3 * (9 * 0.95 / map_ratio + 0.35)
+ggsave(paste0(out, '/fig2_anderson_metrics.png'), p, width = 9,
        height = page_h, dpi = 300, bg = 'white')
