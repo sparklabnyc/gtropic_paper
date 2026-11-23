@@ -13,9 +13,10 @@ library(patchwork)
 wind_kts <- c(34, 64)         # wind thresholds of the outlines
 case_rows <- c('Hurricane Helene', 'Hurricane Patricia')  # row labels
 case_storms <- c('Helene-2024', 'Patricia-2015')    # as 'Name-YYYY'
-case_extents <- list(c(-95.5, -71.5, 19, 41.5),       # lon min, max, lat min, max
-                     c(-107.8, -90, 11.35, 29.25))
-frame_km <- 300               # case frame: ADM2 centroid within this of track
+case_extents <- list(c(-98, -69.5, 17.5, 43.5),        # lon min, max, lat min, max
+                     c(-108, -83, 7, 29.25))
+frame_km <- 500               # case frame: ADM2 centroid within this of track
+scale_km <- 500                # length of the scale bar
 prep <- 'output/prep'         # data folder
 prep_years <- '1980_2025'     # year range in the prep file names
 out <- 'output'               # figure folder
@@ -146,6 +147,22 @@ for (i in seq_along(case_storms)) {
       geom_path(data = track, aes(LON, LAT), colour = 'black',
                 linewidth = 1 / .pt) +
       coord_sf(xlim = ext[1:2], ylim = ext[3:4], expand = FALSE) +
+      # a small 500 km scale bar, with end caps, in the first map of each row
+      (if (j == 1) {
+        lat0 <- ext[3] + 0.06 * diff(ext[3:4])
+        lon0 <- ext[1] + 0.06 * diff(ext[1:2])
+        lon1 <- lon0 + scale_km / (111.32 * cos(lat0 * pi / 180))
+        cap <- 0.012 * diff(ext[3:4])
+        bar_x <- c(lon0, lon0, lon1)    # the bar, then a cap at each end
+        bar_y <- c(lat0, lat0 - cap, lat0 - cap)
+        list(annotate('segment', x = bar_x, y = bar_y,
+                      xend = c(lon1, lon0, lon1),
+                      yend = c(lat0, lat0 + cap, lat0 + cap),
+                      linewidth = 0.6 / .pt, colour = 'black'),
+             annotate('text', x = (lon0 + lon1) / 2, y = lat0 + 2 * cap,
+                      label = paste(scale_km, 'km'), hjust = 0.5, vjust = 0,
+                      size = 7 / .pt, family = 'Avenir'))
+      } else list()) +
       labs(tag = letters[(i - 1) * 3 + j]) + theme_map +
       theme(panel.background = element_rect(fill = '#eef2f6',
                                             colour = '#c9c7c0',
@@ -181,5 +198,5 @@ p_storms <- wrap_plots(wrap_plots(row_label(case_rows[1]), p_cases[[1]],
                                   widths = c(0.06, 1, 1, 1)),
                        legend_row, ncol = 1, heights = c(6.1, 0.8))
 p <- p_storms
-ggsave(paste0(out, '/fig1_global_and_case.png'), p, width = 9, height = 7.3,
+ggsave(paste0(out, '/fig2_case_storms.png'), p, width = 9, height = 7.3,
        dpi = 300, bg = 'white')

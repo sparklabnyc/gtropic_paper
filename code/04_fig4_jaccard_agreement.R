@@ -1,5 +1,6 @@
 
-# Agreement between distance, wind, rain and flood exposure: map and heatmap.
+# Agreement between distance, wind, precipitation and flood exposure: map,
+# heatmap and a supplementary histogram of the Jaccard index for each pair.
 
 library(dplyr)
 library(tidyr)
@@ -16,10 +17,12 @@ min_rain_mm <- 75         # rain: total mm in the storm window
 flood_rule <- 'prop_pop'  # flood rule: 'prop_pop', 'centroid' or 'any'
 min_flood_prop <- 0.10    # prop_pop cutoff
 years <- 2000:2025        # storm genesis years (flood starts in 2000)
-map_storms <- c('Helene-2024', 'Patricia-2015')    # storms to map
-map_extents <- list(c(-95.5, -71.5, 19, 41.5),     # lon min, max, lat min, max
+map_storms <- c('Ivan-2004', 'Patricia-2015')    # storms to map, in Figure 6
+map_extents <- list(c(-98, -58, 8, 46),            # lon min, max, lat min, max
                     c(-107.8, -90, 11.35, 29.25))
+scale_km <- 500                # length of the scale bar
 top_n <- 10               # heatmap shows this many storms per basin, most ADM2
+hist_min_adm2 <- 100      # supplement: storms exposing at least this many ADM2
 prep <- 'output/prep'     # data folder
 prep_years <- '1980_2025' # year range in the prep file names
 out <- 'output'           # figure folder
@@ -102,7 +105,7 @@ metric_cols <- c(distance = '#e08a3c', wind = '#3987e5', rain = '#4ba277',
                  flood = '#6a4696')
 metric_names <- c(distance = 'Distance', wind = paste0('Wind ≥', wind_kt,
                                                       ' knots'),
-                  rain = paste0('Rain ≥', min_rain_mm, ' mm'),
+                  rain = paste0('Precipitation ≥', min_rain_mm, ' mm'),
                   flood = 'Flood event')
 
 # plot style: void theme, Avenir 11 pt, letters inside the maps, no legends
@@ -138,6 +141,22 @@ for (i in seq_along(map_storms)) {
       geom_path(data = track, aes(LON, LAT), colour = 'black',
                 linewidth = 1 / .pt) +
       coord_sf(xlim = ext[1:2], ylim = ext[3:4], expand = FALSE) +
+      # a small 500 km scale bar, with end caps, in the first map of each row
+      (if (j == 1) {
+        lat0 <- ext[3] + 0.06 * diff(ext[3:4])
+        lon0 <- ext[1] + 0.06 * diff(ext[1:2])
+        lon1 <- lon0 + scale_km / (111.32 * cos(lat0 * pi / 180))
+        cap <- 0.012 * diff(ext[3:4])
+        bar_x <- c(lon0, lon0, lon1)    # the bar, then a cap at each end
+        bar_y <- c(lat0, lat0 - cap, lat0 - cap)
+        list(annotate('segment', x = bar_x, y = bar_y,
+                      xend = c(lon1, lon0, lon1),
+                      yend = c(lat0, lat0 + cap, lat0 + cap),
+                      linewidth = 0.6 / .pt, colour = 'black'),
+             annotate('text', x = (lon0 + lon1) / 2, y = lat0 + 2 * cap,
+                      label = paste(scale_km, 'km'), hjust = 0.5, vjust = 0,
+                      size = 7 / .pt, family = 'Avenir'))
+      } else list()) +
       labs(tag = paste0(letters[(i - 1) * length(metrics) + j], '  ',
                         metric_names[[metrics[j]]])) + theme_map
   }
@@ -159,8 +178,10 @@ p_map <- wrap_plots(row_label(labels[1]), map_panels[[1]], map_panels[[2]],
 # ---- figure 2: agreement between metrics, one heatmap per basin ----
 
 pair_labels <- c(distance_wind = 'Distance, wind',
-                 distance_rain = 'Distance, rain', rain_wind = 'Rain, wind',
-                 distance_flood = 'Distance, flood', flood_rain = 'Flood, rain',
+                 distance_rain = 'Distance, precipitation',
+                 rain_wind = 'Precipitation, wind',
+                 distance_flood = 'Distance, flood',
+                 flood_rain = 'Flood, precipitation',
                  flood_wind = 'Flood, wind')
 basins <- tibble(basin = c('AL', 'EP', 'WP', 'IO', 'SH'),
                  name = c('North Atlantic', 'Eastern North Pacific',
@@ -244,10 +265,50 @@ p_heat <- ggplot() +
         legend.title = element_text(family = 'Avenir', size = 11),
         legend.key = element_blank())
 
-# ---- save: the map, then the heatmaps ----
+# ---- supplementary figure: histogram of the jaccard index for each pair ----
+
+# every storm that exposed hist_min_adm2 or more ADM2, one panel per pair
+hist_data <- jaccard %>% filter(n_any >= hist_min_adm2, !is.na(jaccard)) %>%
+  mutate(pair = factor(paste(metric_a, metric_b, sep = '_'),
+                       levels = names(pair_labels), labels = pair_labels))
+hist_med <- hist_data %>% group_by(pair) %>%
+  summarise(med = median(jaccard), n = n())
+print(hist_med)
+
+# histogram of the index with its median as a dashed line
+p_hist_pairs <- ggplot(hist_data, aes(jaccard)) +
+  geom_histogram(binwidth = 0.05, boundary = 0, fill = 'grey70',
+                 colour = 'white', linewidth = 0.2) +
+  geom_vline(data = hist_med, aes(xintercept = med), linetype = 2,
+             colour = 'black', linewidth = 0.4) +
+  geom_text(data = hist_med, aes(x = med, y = Inf, label = sprintf('%.2f',
+                                                                   med)),
+            hjust = -0.2, vjust = 1.4, size = 11 / .pt, family = 'Avenir') +
+  facet_wrap(~ pair, ncol = 2, scales = 'free_y', axes = 'all_x') +
+  scale_x_continuous(breaks = c(0, 0.5, 1), guide = guide_axis(cap = 'upper')) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  coord_cartesian(xlim = c(-0.02, 1.02)) +
+  labs(x = 'Jaccard index', y = 'Number of storms') +
+  # plot style: classic theme, Avenir 11 pt, thin axes, no grid
+  theme_classic(base_size = 11, base_family = 'Avenir') +
+  theme(text = element_text(family = 'Avenir', size = 11, face = 'plain',
+                            colour = 'black'),
+        axis.text = element_text(family = 'Avenir', size = 11,
+                                 colour = 'black'),
+        axis.line = element_line(linewidth = 0.25 / .pt, colour = 'black'),
+        axis.ticks = element_line(linewidth = 0.25 / .pt, colour = 'black'),
+        strip.text = element_text(family = 'Avenir', size = 11, hjust = 0,
+                                  margin = margin(4, 4, 4, 4)),
+        strip.background = element_blank(), panel.grid = element_blank(),
+        panel.spacing.x = unit(0.5, 'cm'), panel.spacing.y = unit(0.4, 'cm'),
+        plot.margin = margin(5.5, 15, 5.5, 5.5))
+
+# ---- save: the map, the heatmaps and the supplementary histograms ----
 
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
 ggsave(paste0(out, '/fig_exposure_map.png'), p_map, width = 9, height = 4.9,
        dpi = 300, bg = 'white')
 ggsave(paste0(out, '/fig4_jaccard_agreement.png'), p_heat, width = 9,
        height = 8, dpi = 300, bg = 'white')
+ggsave(paste0(out, '/figS_jaccard_histograms.png'), p_hist_pairs,
+       width = 9, height = 7, dpi = 300, bg = 'white')

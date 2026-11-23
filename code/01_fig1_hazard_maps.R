@@ -156,5 +156,5 @@ p <- wrap_plots(maps, ncol = 1)
 # page height from the map shape: three maps and their gaps
 map_ratio <- w / h
 page_h <- 3 * (9 / map_ratio) + 0.3
-ggsave(paste0(out, '/fig2_anderson_metrics.png'), p, width = 9,
+ggsave(paste0(out, '/fig1_hazard_maps.png'), p, width = 9,
        height = page_h, dpi = 300, bg = 'white')

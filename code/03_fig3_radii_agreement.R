@@ -6,11 +6,14 @@ library(gtropic)
 library(dplyr)
 library(tidyr)
 library(ggplot2)
+library(patchwork)
 
 
 # ---- settings (edit here) ----
 
 top_n <- 10               # storms shown per basin, most ADM2 at 34 kt
+diamond_w <- 3.6          # half width of a diamond, in percent
+diamond_h <- 0.19         # half height of a diamond, in storm rows
 years <- 2002:2025        # radii are unreported before 2002
 reach_km <- 500           # study ADM2 of a storm: within this distance of it
 refresh <- FALSE          # TRUE to redo the download loop
@@ -144,29 +147,69 @@ fill_scale <- scale_fill_gradientn(
   limits = c(1, vmax), breaks = c(1, 100, 500, 1000),
   name = 'ADM2 with modelled winds\nof 34 knots or more')
 
-# the largest storms of each basin, one dot per storm
-p_dots <- ggplot(top, aes(pct, storm)) +
-  geom_segment(aes(x = lo, xend = 100, yend = storm), colour = 'grey85',
-               linewidth = 0.25) +
-  geom_point(aes(fill = n_mod34), shape = 21, size = 3, stroke = 0.3,
-             colour = 'black') +
-  facet_wrap(~ name, ncol = 3, scales = 'free_y') +
-  scale_y_discrete(labels = setNames(top$STORM_NAME, top$STORM_ID)) +
-  scale_x_continuous(limits = c(lo - 2, 102), breaks = c(0, 50, 100),
-                     labels = scales::label_percent(scale = 1)) +
+# one histogram above one dot plot for each basin
+panels <- list()
+for (b in basins$basin) {
+  sb <- filter(storms, basin == b)     # every storm of the basin
+  tb <- filter(top, basin == b)        # its largest storms
+  med <- median(sb$pct)                # the median reported in the text
+
+  # histogram of the percent agreement of every storm, with the median
+  p_hist <- ggplot(sb, aes(pct)) +
+    geom_histogram(binwidth = 5, boundary = 0, fill = 'grey70',
+                   colour = 'white', linewidth = 0.2) +
+    geom_vline(xintercept = med, linetype = 2, colour = 'black',
+               linewidth = 0.4) +
+    annotate('text', x = med, y = Inf, label = sprintf('%.1f%%', med),
+             hjust = 1.15, vjust = 1.4, size = 11 / .pt, family = 'Avenir') +
+    scale_x_continuous(breaks = c(0, 50, 100),
+                       guide = guide_axis(cap = 'upper')) +
+    coord_cartesian(xlim = c(lo - 2, 102)) +
+    scale_y_continuous(expand = expansion(mult = c(0, 0.3))) +
+    labs(title = basins$name[basins$basin == b], x = NULL, y = NULL) +
+    theme_fig +
+    theme(plot.title = element_text(family = 'Avenir', size = 11, hjust = 0),
+          axis.text.x = element_blank(), axis.ticks.x = element_blank())
+
+  # the largest storms of the basin, one diamond per storm, wider than tall
+  tb <- tb %>% mutate(row = as.integer(droplevels(storm)))
+  diamonds <- tb %>%
+    reframe(x = pct + c(-1, 0, 1, 0) * diamond_w,
+            y = row + c(0, 1, 0, -1) * diamond_h, .by = c(STORM_ID, n_mod34))
+  p_dots <- ggplot(tb) +
+    geom_segment(aes(x = lo, xend = 100, y = row, yend = row),
+                 colour = 'grey85', linewidth = 0.25) +
+    geom_polygon(data = diamonds, aes(x, y, group = STORM_ID, fill = n_mod34),
+                 colour = 'black', linewidth = 0.3) +
+    scale_y_continuous(breaks = tb$row, labels = tb$STORM_NAME,
+                       limits = c(0.5, max(tb$row) + 0.5),
+                       expand = expansion(0)) +
+    scale_x_continuous(limits = c(lo - 2, 102), breaks = c(0, 50, 100),
+                       labels = scales::label_percent(scale = 1),
+                       guide = guide_axis(cap = 'upper')) +
+    fill_scale + guides(fill = 'none') +
+    labs(x = if (b %in% c('WP', 'IO', 'SH'))
+           'Percent in the same band' else NULL, y = NULL) +
+    theme_fig
+  panels[[b]] <- p_hist / p_dots + plot_layout(heights = c(0.75, 2.2))
+}
+
+# the colour bar, drawn apart for the empty sixth cell
+p_bar <- ggplot(tb, aes(pct, storm, fill = n_mod34)) + geom_point() +
   fill_scale +
   guides(fill = guide_colourbar(
     title.position = 'top', direction = 'horizontal',
     theme = theme(legend.key.width = unit(5, 'cm'),
                   legend.key.height = unit(0.25, 'cm')))) +
-  labs(x = 'Percent of ADM2 in the same band', y = NULL) +
-  theme_fig +
-  theme(legend.position = 'inside', legend.position.inside = c(0.84, 0.25),
-        legend.text = element_text(family = 'Avenir', size = 11),
+  theme_void(base_size = 11, base_family = 'Avenir') +
+  theme(legend.position = 'bottom', legend.key = element_blank(),
         legend.title = element_text(family = 'Avenir', size = 11),
-        legend.key = element_blank())
+        legend.text = element_text(family = 'Avenir', size = 11))
+bar_el <- wrap_elements(full = cowplot::get_legend(p_bar))
 
-p_radii <- p_dots
+# five basins and the colour bar, three across
+p_radii <- wrap_plots(panels[['AL']], panels[['EP']], panels[['WP']],
+                      panels[['IO']], panels[['SH']], bar_el, ncol = 3)
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
 ggsave(paste0(out, '/fig_radii_agreement.png'), p_radii, width = 9,
-       height = 5.8, dpi = 300, bg = 'white')
+       height = 7.4, dpi = 300, bg = 'white')

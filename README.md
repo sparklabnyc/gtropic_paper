@@ -25,13 +25,13 @@ one figure and reads its data from `output/prep/`.
 row per ADM2 and storm (distance, peak wind, window rain, flood), plus the storm
 list, track points and ADM2 polygons; writes `.rds` files to `output/prep/`
 
-**01_fig1_global_and_cases**: Figure 1 — Hurricane Helene (2024) and Hurricane
-Patricia (2015), each in wind, precipitation and flood (a–f), with one colour
-bar per hazard shared by both storms; the output file keeps its old name
-
-**02_fig2_hazard_maps**: Figure 2 — average ADM2 exposures per decade under wind,
+**01_fig1_hazard_maps**: Figure 1 — average ADM2 exposures per decade under wind,
 rain and flood (a–c), each in its own colour with the tracks of the storms that
 exposed an ADM2, after Anderson et al. (2020, EHP 128:107009) Figure 5
+
+**02_fig2_case_storms**: Figure 2 — Hurricane Helene (2024) and Hurricane
+Patricia (2015), each in wind, precipitation and flood (a–f), with one colour
+bar per hazard shared by both storms
 
 **03_fig3_radii_agreement**: Figure 3 — agreement between modelled wind and the
 IBTrACS wind radii, 2002–2025 (radii coverage begins 2002): for each storm, the
@@ -41,17 +41,19 @@ knots or more in each basin, coloured by that number; downloads the data itself
 and caches the storm summary in `output/prep/`
 
 **04_fig4_jaccard_agreement**: two figures on the agreement between distance, wind,
-rain and flood exposure: Hurricanes Helene (2024) and Patricia (2015) mapped
+rain and flood exposure: Hurricanes Ivan (2004) and Patricia (2015) mapped
 under each metric, one row per storm (`fig_exposure_map`), and the Jaccard index between each pair of metrics for the
 `top_n` storms of each basin with the most ADM2 exposed (among storms with a
 Jaccard index for every pair), one heatmap per basin with the ADM2 exposed under
-any metric as a last column (`fig4_jaccard_agreement`)
+any metric as a last column (`fig4_jaccard_agreement`), and a supplementary figure with a histogram of the
+Jaccard index of every storm exposing at least `hist_min_adm2` (100) ADM2 for each
+pair of metrics, with the median (`figS_jaccard_histograms`)
 
 **05_table1_exposure_metrics**: Table 1 — the four exposure metrics (distance, wind,
 rain, flood) with their criteria, years, ADM2 exposed and exposures per year, plus a
 supplementary table of the same by storm basin
 
-**06_fig5_rain_vs_stations**: Figure 5 — G-TROPIC (ERA5-Land) storm rain against
+**06_fig5_rain_vs_stations**: Figure 4 — G-TROPIC (ERA5-Land) storm rain against
 NOAA GHCN-Daily station rain in ADM2 spread across the basins, one scatter per ADM2
 (at most `country_cap` per country; station coverage outside the USA is thin);
 downloads the station inventory and per-station files into `data/ghcnd/`;
@@ -63,20 +65,23 @@ Run 00 first; 01, 02, 04, 05 and 06 read its `.rds` files. 03 is standalone.
 
 ## 3. Output
 
-**fig1_global_and_case**: Figure 1
+**fig1_hazard_maps**: Figure 1
 
-**fig2_anderson_metrics**: Figure 2
+**fig2_case_storms**: Figure 2
 
 **fig_radii_agreement**: Figure 3
 
-**fig_exposure_map**: two storms mapped under each exposure metric
+**fig_exposure_map**: Figure 5, two storms mapped under each exposure metric
 
-**fig4_jaccard_agreement**: Jaccard index heatmaps by basin
+**fig4_jaccard_agreement**: Figure 6, Jaccard index heatmaps by basin
 
-**fig5_rain_vs_stations**: Figure 5
+**figS_jaccard_histograms**: supplementary figure, histograms of the Jaccard index
+for each pair of metrics
+
+**fig5_rain_vs_stations**: Figure 4
 
 **table_s_rain_station_agreement**: supplementary table of agreement within and
-between stations for the Figure 5 ADM2 (`.csv`)
+between stations for the Figure 4 ADM2 (`.csv`)
 
 **table1_exposure_metrics**, **table_s_exposure_by_basin**: Table 1 and the
 supplementary table by basin (`.csv`)
@@ -88,18 +93,19 @@ supplementary table by basin (`.csv`)
 ``` md
 ├── code
 │   ├── 00_prep_exposure.R
-│   ├── 01_fig1_global_and_cases.R
-│   ├── 02_fig2_hazard_maps.R
+│   ├── 01_fig1_hazard_maps.R
+│   ├── 02_fig2_case_storms.R
 │   ├── 03_fig3_radii_agreement.R
 │   ├── 04_fig4_jaccard_agreement.R
 │   ├── 05_table1_exposure_metrics.R
 │   └── 06_fig5_rain_vs_stations.R
 ├── output
-│   ├── fig1_global_and_case.png
-│   ├── fig2_anderson_metrics.png
+│   ├── fig1_hazard_maps.png
+│   ├── fig2_case_storms.png
 │   ├── fig_radii_agreement.png
 │   ├── fig_exposure_map.png
 │   ├── fig4_jaccard_agreement.png
+│   ├── figS_jaccard_histograms.png
 │   ├── fig5_rain_vs_stations.png
 │   ├── table1_exposure_metrics.csv
 │   ├── table_s_exposure_by_basin.csv
