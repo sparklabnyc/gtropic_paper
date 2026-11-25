@@ -49,9 +49,9 @@ any metric as a last column (`fig4_jaccard_agreement`), and a supplementary figu
 Jaccard index of every storm exposing at least `hist_min_adm2` (100) ADM2 for each
 pair of metrics, with the median (`figS_jaccard_histograms`)
 
-**05_table1_exposure_metrics**: Table 1 — the four exposure metrics (distance, wind,
-rain, flood) with their criteria, years, ADM2 exposed and exposures per year, plus a
-supplementary table of the same by storm basin
+**05_table1_exposure_metrics**: Supplementary Table 1 — for each exposure metric
+(distance, wind, precipitation, flood) and storm basin, the storms, the ADM2 exposed
+at least once, the exposures per year and the storm exposing the most ADM2
 
 **06_fig5_rain_vs_stations**: Figure 4 — G-TROPIC (ERA5-Land) storm rain against
 NOAA GHCN-Daily station rain in ADM2 spread across the basins, one scatter per ADM2
@@ -71,20 +71,19 @@ Run 00 first; 01, 02, 04, 05 and 06 read its `.rds` files. 03 is standalone.
 
 **fig_radii_agreement**: Figure 3
 
-**fig_exposure_map**: Figure 5, two storms mapped under each exposure metric
+**fig_exposure_map**: Figure 6, two storms mapped under each exposure metric
 
-**fig4_jaccard_agreement**: Figure 6, Jaccard index heatmaps by basin
+**fig4_jaccard_agreement**: Figure 5, Jaccard index heatmaps by basin
 
 **figS_jaccard_histograms**: supplementary figure, histograms of the Jaccard index
 for each pair of metrics
 
 **fig5_rain_vs_stations**: Figure 4
 
-**table_s_rain_station_agreement**: supplementary table of agreement within and
+**table_s_rain_station_agreement**: Supplementary Table 2, agreement within and
 between stations for the Figure 4 ADM2 (`.csv`)
 
-**table1_exposure_metrics**, **table_s_exposure_by_basin**: Table 1 and the
-supplementary table by basin (`.csv`)
+**table_s_exposure_by_basin**: Supplementary Table 1 (`.csv`)
 
 ## 4. Sensitivity analysis
 
@@ -107,7 +106,6 @@ supplementary table by basin (`.csv`)
 │   ├── fig4_jaccard_agreement.png
 │   ├── figS_jaccard_histograms.png
 │   ├── fig5_rain_vs_stations.png
-│   ├── table1_exposure_metrics.csv
 │   ├── table_s_exposure_by_basin.csv
 │   └── prep
 ├── create_folder_structure.R

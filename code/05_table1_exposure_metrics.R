@@ -1,5 +1,5 @@
 
-# Table 1 (exposure metrics) and a supplementary table by storm basin.
+# Supplementary Table 1: exposure summary for each metric and storm basin.
 
 library(dplyr)
 library(tidyr)
@@ -33,7 +33,7 @@ window <- paste0(days_before, ' d before to ', days_after,
 
 spec <- tibble(
   metric = c('distance', 'wind', 'rain', 'flood'),
-  label = c('Distance', 'Wind', 'Rain', 'Flood'),
+  label = c('Distance', 'Wind', 'Precipitation', 'Flood'),
   source = c('IBTrACS track', 'IBTrACS track and modelled wind',
              'ERA5-Land daily precipitation', 'Groundsource flood polygons'),
   first = c(min(pairs$season), min(pairs$season), min(pairs$season),
@@ -44,7 +44,7 @@ spec <- tibble(
            ' km of storm track'),
     paste0('Modelled peak sustained surface wind of ', wind_kt,
            ' knots or more at the ADM2 population-weighted centroid'),
-    paste0('ADM2 cumulative rainfall of ', min_rain_mm, ' mm or more from ',
+    paste0('ADM2 cumulative precipitation of ', min_rain_mm, ' mm or more from ',
            window),
     paste0('Flood event with a start date ', days_before, ' d before to ',
            days_after, ' d after the storm\'s closest approach, ',
@@ -79,7 +79,7 @@ exposed <- bind_rows(
   inner_join(select(spec, metric, first, last), by = 'metric') %>%
   filter(between(season, first, last))
 
-# ---- count every pair again under "All" so one summary gives both tables ----
+# ---- count every pair again under "All" for the all-basin rows ----
 
 basins <- tibble(basin = c('All', 'AL', 'EP', 'WP', 'IO', 'SH', 'SL'),
                  name = c('All basins', 'North Atlantic',
@@ -137,17 +137,7 @@ summary <- spec %>% crossing(basins) %>%
          basin = factor(basin, levels = basins$basin)) %>%
   arrange(metric, basin)
 
-# ---- table 1: one row per metric, all basins ----
-
-table1 <- summary %>% filter(basin == 'All') %>%
-  transmute(Metric = label, `Data source` = source,
-            Available = paste(first, last, sep = '–'),
-            `Criteria for exposure` = criterion,
-            `ADM2 exposed at least once` = scales::comma(n_adm2),
-            `Mean exposures per year (IQR)` = mean_iqr,
-            `Storm exposing the most ADM2 (n)` = largest)
-
-# ---- supplementary table: the same, one row per metric and basin ----
+# ---- supplementary table: one row per metric and basin ----
 
 table_s <- summary %>% filter(basin != 'All') %>%
   transmute(Metric = label, Basin = name,
@@ -160,11 +150,7 @@ table_s <- summary %>% filter(basin != 'All') %>%
 # ---- save ----
 
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
-saveRDS(table1, paste0(prep, '/table1_exposure_metrics.rds'))
 saveRDS(table_s, paste0(prep, '/table_s_exposure_by_basin.rds'))
-write.csv(table1, paste0(out, '/table1_exposure_metrics.csv'),
-          row.names = FALSE)
 write.csv(table_s, paste0(out, '/table_s_exposure_by_basin.csv'),
           row.names = FALSE)
-print(as.data.frame(select(table1, -`Data source`, -`Criteria for exposure`)))
 print(as.data.frame(table_s), right = FALSE)
