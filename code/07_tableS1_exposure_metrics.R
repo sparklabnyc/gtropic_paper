@@ -9,8 +9,6 @@ library(tidyr)
 max_dist_km <- 100        # distance: km from track
 wind_kt <- 34             # wind: peak sustained knots
 min_rain_mm <- 75         # rain: total mm in the storm window
-flood_rule <- 'any'       # flood rule: 'prop_pop', 'centroid' or 'any'
-min_flood_prop <- 0.10    # cutoff, used if rule is prop_pop
 link_km <- 500            # rain and flood: storm track within this distance
 days_before <- 2          # rain and flood window: days before closest approach
 days_after <- 1           # rain and flood window: days after closest approach
@@ -48,34 +46,20 @@ spec <- tibble(
            ' mm or more from ', window),
     paste0('Flood event with a start date ', days_before, ' d before to ',
            days_after, ' d after the storm\'s closest approach, ',
-           case_when(flood_rule == 'prop_pop' ~
-                       paste0('flooding ', 100 * min_flood_prop,
-                              '% or more of the ADM2 population, '),
-                     flood_rule == 'centroid' ~
-                       'flooding the population-weighted centroid, ',
-                     TRUE ~ ''),
            'and the storm track came within ', link_km,
            ' km of the ADM2\'s population-weighted centroid')))
 
 # ---- exposed ADM2-storm pairs under each metric ----
 
 exposed <- bind_rows(
-  # distance: centroid close to the track
   pairs %>% filter(dist_km <= max_dist_km) %>%
     transmute(ADM2_ID, STORM_ID, season, metric = 'distance'),
-  # wind: modelled peak wind at or above the threshold
   pairs %>% filter(max_wind_ms >= wind_ms) %>%
     transmute(ADM2_ID, STORM_ID, season, metric = 'wind'),
-  # rain: window total at or above the threshold
   pairs %>% filter(rain_mm >= min_rain_mm) %>%
     transmute(ADM2_ID, STORM_ID, season, metric = 'rain'),
-  # flood: events starting in the window that pass the rule
-  pairs %>% filter((flood_rule == 'prop_pop' &
-                      flood_prop_pop >= min_flood_prop) |
-                     (flood_rule == 'centroid' & flood_centroid) |
-                     (flood_rule == 'any' & flood_events >= 1)) %>%
+  pairs %>% filter(flood_events >= 1) %>%
     transmute(ADM2_ID, STORM_ID, season, metric = 'flood')) %>%
-  # keep only the years each metric has data for
   inner_join(select(spec, metric, first, last), by = 'metric') %>%
   filter(between(season, first, last))
 
@@ -93,12 +77,10 @@ all_storms <- bind_rows(storms, mutate(storms, basin = 'All'))
 
 # ---- summary numbers for each metric and basin ----
 
-# storms in the data in the years the metric has data for
 n_all <- spec %>% cross_join(select(all_storms, STORM_ID, basin, season)) %>%
   filter(between(season, first, last)) %>% count(metric, basin,
                                                  name = 'n_all')
 
-# exposures per year, counting years with none, as mean and quartiles
 per_year <- spec %>% crossing(basin = basins$basin,
                               year = min(pairs$season):max(pairs$season)) %>%
   filter(between(year, first, last)) %>%
@@ -108,13 +90,11 @@ per_year <- spec %>% crossing(basin = basins$basin,
   summarise(mean_year = mean(n), q1 = quantile(n, 0.25),
             q3 = quantile(n, 0.75), .groups = 'drop')
 
-# storm that exposed the most ADM2 under each metric
 largest <- exposed %>% count(metric, basin, STORM_ID) %>%
   group_by(metric, basin) %>% slice_max(n, n = 1, with_ties = FALSE) %>%
   ungroup() %>% left_join(select(storms, STORM_ID, STORM_NAME),
                           by = 'STORM_ID')
 
-# one row per metric and basin
 summary <- spec %>% crossing(basins) %>%
   left_join(n_all, by = c('metric', 'basin')) %>%
   left_join(exposed %>% distinct(metric, basin, STORM_ID) %>%
@@ -150,7 +130,7 @@ table_s <- summary %>% filter(basin != 'All') %>%
 # ---- save ----
 
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
-saveRDS(table_s, paste0(prep, '/table_s_exposure_by_basin.rds'))
-write.csv(table_s, paste0(out, '/table_s_exposure_by_basin.csv'),
+saveRDS(table_s, paste0(prep, '/tableS1_exposure_by_basin.rds'))
+write.csv(table_s, paste0(out, '/tableS1_exposure_by_basin.csv'),
           row.names = FALSE)
 print(as.data.frame(table_s), right = FALSE)

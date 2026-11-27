@@ -24,7 +24,6 @@ out <- 'output'               # figure folder
 
 wind_ms <- round(wind_kt * 0.5144, 4)
 eqearth <- '+proj=eqearth'
-# one colour ramp for each hazard, as in the case storm figure
 ramps <- list(wind = c('#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#1c5cab',
                        '#0d366b'),
               rain = c('#e4f1e8', '#b9ddc4', '#83c39b', '#4ba277', '#227d5c',
@@ -40,22 +39,17 @@ tracks <- readRDS(paste0(prep, '/tracks_', prep_years, '.rds'))
 
 # ---- exposures per decade for each hazard ----
 
-# exposed ADM2-storm pairs under each hazard, inside its period of record
 exposed <- bind_rows(
-  # wind: modelled peak wind at or above the threshold
   pairs %>% filter(max_wind_ms >= wind_ms,
                    between(season, wind_years[1], wind_years[2])) %>%
     mutate(metric = 'wind', decades = (diff(wind_years) + 1) / 10),
-  # rain: window total at or above the threshold
   pairs %>% filter(rain_mm >= rain_cut_mm,
                    between(season, rain_years[1], rain_years[2])) %>%
     mutate(metric = 'rain', decades = (diff(rain_years) + 1) / 10),
-  # flood: at least one flood event starting in the window
   pairs %>% filter(flood_events >= 1,
                    between(season, flood_years[1], flood_years[2])) %>%
     mutate(metric = 'flood', decades = (diff(flood_years) + 1) / 10))
 
-# storms per decade of the record, in the classes of the legend
 rates <- exposed %>% count(ADM2_ID, metric, decades) %>%
   mutate(rate = n / decades,
          bin = cut(rate, breaks, labels = bin_labels, right = FALSE))
@@ -68,7 +62,6 @@ print(rates %>% group_by(metric) %>%
 panels <- tibble(metric = factor(c('wind', 'rain', 'flood'),
                                  levels = c('wind', 'rain', 'flood')),
                  letter = letters[1:3],
-                 # what each hazard is, for the title of its colour bar
                  what = c(paste0('Wind ≥', wind_kt, ' knots'),
                           paste0('Rain ≥', rain_cut_mm, ' mm'),
                           'Flood event'))
@@ -93,7 +86,6 @@ hits <- geometry %>% filter(ADM2_ID %in% rates$ADM2_ID) %>%
          class = as.integer(bin))
 box <- st_bbox(frame)
 
-# tracks of the storms that exposed an ADM2 under each hazard, cut at 180
 trk <- list()
 for (m in c('wind', 'rain', 'flood')) {
   trk[[m]] <- tracks %>%
@@ -109,13 +101,11 @@ for (m in c('wind', 'rain', 'flood')) {
 
 # ---- plot ----
 
-# thin colour bar, as in the other figures
 bar <- theme(legend.key.width = unit(6, 'cm'),
              legend.key.height = unit(0.25, 'cm'))
 w <- diff(box[c('xmin', 'xmax')])
 h <- diff(box[c('ymin', 'ymax')])
 
-# one map per hazard, exposed ADM2 coloured by class, tracks underneath
 maps <- list()
 for (i in seq_len(nrow(panels))) {
   m <- as.character(panels$metric[i])
@@ -143,7 +133,6 @@ for (i in seq_len(nrow(panels))) {
                                                 theme = bar)) +
     coord_sf(crs = st_crs(eqearth), xlim = box[c('xmin', 'xmax')],
              ylim = box[c('ymin', 'ymax')], expand = FALSE, datum = NA) +
-    # plot style: void theme, Avenir 11 pt, plain black text
     theme_void(base_size = 11, base_family = 'Avenir') +
     theme(text = element_text(family = 'Avenir', size = 11, face = 'plain',
                               colour = 'black'),
@@ -153,7 +142,6 @@ for (i in seq_len(nrow(panels))) {
 }
 p <- wrap_plots(maps, ncol = 1)
 
-# page height from the map shape: three maps and their gaps
 map_ratio <- w / h
 page_h <- 3 * (9 / map_ratio) + 0.3
 ggsave(paste0(out, '/fig1_hazard_maps.png'), p, width = 9,

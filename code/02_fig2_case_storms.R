@@ -41,7 +41,6 @@ geometry <- readRDS(paste0(prep, '/geometry_', prep_years, '.rds'))
 land <- rnaturalearth::ne_countries(scale = 'medium', returnclass = 'sf') %>%
   st_geometry()
 
-# plot style: void theme, Avenir 11 pt, plain black text, bottom legend
 theme_map <- theme_void(base_size = 11, base_family = 'Avenir') +
   theme(text = element_text(family = 'Avenir', size = 11, face = 'plain',
                             colour = 'black'),
@@ -51,7 +50,6 @@ theme_map <- theme_void(base_size = 11, base_family = 'Avenir') +
         plot.tag = element_text(family = 'Avenir', size = 11, hjust = 0,
                                 vjust = 1))
 
-# thin colour bars, 5 cm long, as in the other figures
 bar <- theme(legend.key.width = unit(5, 'cm'),
              legend.key.height = unit(0.25, 'cm'))
 
@@ -60,7 +58,6 @@ bar <- theme(legend.key.width = unit(5, 'cm'),
 cs <- list()
 for (i in seq_along(case_storms)) {
   sid <- storms$STORM_ID[storms$STORM_NAME == case_storms[i]]
-  # every ADM2 linked to the storm, and the framed ones near the track
   sp <- pairs %>% filter(STORM_ID == sid) %>%
     mutate(max_wind_ms = coalesce(max_wind_ms, 0))
   fr <- sp %>% filter(dist_km <= frame_km)
@@ -69,7 +66,6 @@ for (i in seq_along(case_storms)) {
                     arrange(ISO_TIME))
 }
 
-# colour scales shared by both storms, so a colour means the same in each
 wind_max <- max(sapply(cs, function(x) max(x$sp$max_wind_ms)))
 rain_max <- max(sapply(cs, function(x) max(x$sp$rain_mm)))
 case_limits <- list(c(0, wind_max), c(0, rain_max), c(0, 1))
@@ -83,7 +79,6 @@ cat('shared scales: wind 0 to', round(wind_max, 1), 'm/s, rain 0 to',
 
 # ---- case storms: one row of three maps each, wind, rain and flood ----
 
-# key to the wind outlines and the track, drawn apart for the bottom line
 key <- tibble(x = 1:3, y = 1, what = factor(
   c('Winds ≥34 knots', 'Winds ≥64 knots', 'Storm track'),
   levels = c('Winds ≥34 knots', 'Winds ≥64 knots', 'Storm track')))
@@ -105,19 +100,16 @@ for (i in seq_along(case_storms)) {
   fr <- cs[[i]]$fr
   track <- cs[[i]]$track
 
-  # outline of the ADM2 that reached each wind threshold
   rings <- list()
   for (kt in wind_kts) {
     ids <- cs[[i]]$sp$ADM2_ID[cs[[i]]$sp$max_wind_ms >=
                                 round(kt * 0.5144, 4)]
-    # buffer out and back in (3 km) so slivers between ADM2 do not show
     rings[[as.character(kt)]] <- geometry %>% filter(ADM2_ID %in% ids) %>%
       st_transform(eqearth) %>% st_buffer(3000) %>% st_union() %>%
       st_buffer(-3000) %>% st_transform(4326) %>% st_sf(geometry = .)
   }
 
   for (j in seq_along(case_cols)) {
-    # framed ADM2 with a value, split into none and some
     sel <- geometry %>% inner_join(fr, by = 'ADM2_ID') %>%
       mutate(value = .data[[case_cols[j]]])
     p <- ggplot() +
@@ -141,13 +133,11 @@ for (i in seq_along(case_storms)) {
               linewidth = 0.9 / .pt) +
       geom_sf(data = rings[['64']], fill = NA, colour = ring_cols[['64']],
               linewidth = 0.9 / .pt) +
-      # white casing keeps the track apart from the near-black 64 kt outline
       geom_path(data = track, aes(LON, LAT), colour = 'white',
                 linewidth = 2.6 / .pt) +
       geom_path(data = track, aes(LON, LAT), colour = 'black',
                 linewidth = 1 / .pt) +
       coord_sf(xlim = ext[1:2], ylim = ext[3:4], expand = FALSE) +
-      # a small 500 km scale bar, with end caps, in the first map of each row
       (if (j == 1) {
         lat0 <- ext[3] + 0.06 * diff(ext[3:4])
         lon0 <- ext[1] + 0.06 * diff(ext[1:2])
@@ -169,7 +159,6 @@ for (i in seq_along(case_storms)) {
                                             linewidth = 0.6 / .pt),
             plot.tag.position = c(0.02, 0.98), plot.tag.location = 'panel',
             legend.box = 'horizontal', legend.box.just = 'bottom')
-    # the colour bar of each column comes from the first storm, drawn apart
     if (i == 1) {
       legends[[j]] <- wrap_elements(full = cowplot::get_legend(p))
     }
@@ -180,17 +169,14 @@ for (i in seq_along(case_storms)) {
 
 # ---- figure: the storms, with a label for each row ----
 
-# a rotated row label for each storm, like a row title
 row_label <- function(txt) {
   ggplot() + annotate('text', x = 0, y = 0, label = txt, angle = 90,
                       size = 11 / .pt, family = 'Avenir') + theme_void()
 }
 
-# the colour bars, the zero key and the outline key all on one line
 legend_row <- wrap_plots(legends[[1]], legends[[2]], legends[[3]], key_el,
                          nrow = 1, widths = c(6.8, 5.8, 6.2, 4.6))
 
-# rows of label and three maps, then the legend line
 p_storms <- wrap_plots(wrap_plots(row_label(case_rows[1]), p_cases[[1]],
                                   p_cases[[2]], p_cases[[3]],
                                   row_label(case_rows[2]), p_cases[[4]],

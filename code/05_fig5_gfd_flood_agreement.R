@@ -1,0 +1,202 @@
+# Agreement between G-TROPIC and Global Flood Database (GFD) flood exposure:
+# storms by year (a), ADM2 flooded per storm (b) and three mapped storms (c to e).
+
+library(dplyr)
+library(readr)
+library(sf)
+library(ggplot2)
+library(patchwork)
+
+# ---- settings (edit here) ----
+
+gfd_file <- 'data/storm_adm2_flood_gfd.csv.gz' # storm-ADM2 flood comparison
+min_gfd_area <- 0         # GFD flood: share of ADM2 area flooded above this
+map_storms <- c('Irene-2011', 'Jose-2005', 'Matthew-2016') # storms to map, in c to e
+scale_km <- 500           # length of the scale bar
+map_aspect <- 1.25        # map height over width
+gfd_first <- 2000         # first year the GFD maps floods
+gfd_last <- 2018          # last year the GFD maps floods
+prep <- 'output/prep'     # data folder
+prep_years <- '1980_2025' # year range in the prep file names
+out <- 'output'           # figure folder
+
+# ---- setup ----
+
+storms <- readRDS(paste0(prep, '/storms_', prep_years, '.rds'))
+tracks <- readRDS(paste0(prep, '/tracks_', prep_years, '.rds'))
+geometry <- readRDS(paste0(prep, '/geometry_', prep_years, '.rds'))
+
+# ---- classify each ADM2-storm pair the GFD observed ----
+
+class_names <- c('Flooded in both', 'G-TROPIC only', 'GFD only', 'Neither')
+map_cols <- setNames(c('#6a4696', '#e08a3c', '#3987e5', '#c9c7c0'), class_names)
+raw <- read_csv(gfd_file, na = c('', 'NA'), show_col_types = FALSE)
+pairs <- raw %>%
+  filter(!is.na(GFD_FLOOD_EXPOSURE)) %>%
+  mutate(gtropic = FLOOD_EXPOSURE == 1,
+         gfd = GFD_PROP_FLOODED_AREA > min_gfd_area,
+         class = factor(case_when(gtropic & gfd ~ class_names[1],
+                                  gtropic ~ class_names[2],
+                                  gfd ~ class_names[3],
+                                  TRUE ~ class_names[4]),
+                        levels = class_names))
+
+# ---- storms: units flooded in each source ----
+
+linked <- unique(pairs$STORM_ID)
+storm_n <- raw %>%
+  mutate(year = as.integer(substr(LOCAL_DATE_STORM_CLOSEST, 1, 4))) %>%
+  filter(between(year, gfd_first, gfd_last),
+         !is.na(GFD_FLOOD_EXPOSURE) | !(STORM_ID %in% linked)) %>%
+  group_by(STORM_ID) %>%
+  summarise(year = min(year), gtropic = sum(FLOOD_EXPOSURE == 1),
+            gfd = sum(GFD_PROP_FLOODED_AREA > min_gfd_area, na.rm = TRUE),
+            .groups = 'drop') %>%
+  filter(gtropic > 0 | gfd > 0) %>%
+  mutate(class = factor(case_when(gtropic > 0 & gfd > 0 ~ class_names[1],
+                                  gtropic > 0 ~ class_names[2],
+                                  TRUE ~ class_names[3]),
+                        levels = class_names))
+cat('\nstorms', gfd_first, 'to', gfd_last, 'with a flood in either source:',
+    nrow(storm_n), '\n')
+print(table(storm_n$class))
+cat('with a G-TROPIC flood:', sum(storm_n$gtropic > 0),
+    ' of which no GFD event:', sum(storm_n$gtropic > 0 & !storm_n$STORM_ID %in%
+                                     linked), '\n')
+
+n_both <- storm_n %>% filter(class == class_names[1])
+cat('\nstorms flooded in both sources:', nrow(n_both), ' GFD more units in',
+    sum(n_both$gfd > n_both$gtropic), '; flooded pairs: G-TROPIC',
+    sum(n_both$gtropic), ' GFD', sum(n_both$gfd), '\n')
+
+cat('\ncase storms: pairs by class\n')
+print(pairs %>% inner_join(select(storms, STORM_ID, STORM_NAME), by = 'STORM_ID') %>%
+  filter(STORM_NAME %in% map_storms) %>% count(STORM_NAME, class) %>%
+  tidyr::pivot_wider(names_from = class, values_from = n, values_fill = 0))
+
+cat('\ncase storms with no GFD event: units and units flooded in G-TROPIC\n')
+print(raw %>% inner_join(select(storms, STORM_ID, STORM_NAME), by = 'STORM_ID') %>%
+  filter(STORM_NAME %in% map_storms, !STORM_ID %in% linked) %>%
+  group_by(STORM_NAME) %>%
+  summarise(units = n(), flooded = sum(FLOOD_EXPOSURE == 1)))
+
+theme_panel <- theme_classic(base_size = 11, base_family = 'Avenir') +
+  theme(text = element_text(family = 'Avenir', size = 11, face = 'plain',
+                            colour = 'black'),
+        axis.text = element_text(family = 'Avenir', size = 11,
+                                 colour = 'black'),
+        axis.line = element_line(linewidth = 0.25 / .pt, colour = 'black'),
+        axis.ticks = element_line(linewidth = 0.25 / .pt, colour = 'black'),
+        panel.grid = element_blank(), plot.margin = margin(4, 4, 4, 4),
+        plot.tag = element_text(family = 'Avenir', size = 11, hjust = 0,
+                                vjust = 1),
+        plot.tag.position = c(0.01, 0.98), plot.tag.location = 'panel',
+        legend.position = 'bottom', legend.margin = margin(0, 0, 0, 0),
+        legend.box.spacing = unit(2, 'pt'), legend.key = element_blank(),
+        legend.text = element_text(family = 'Avenir', size = 11))
+
+# ---- panel b: units flooded in each source, one dot per storm ----
+
+axis_max <- max(storm_n$gtropic, storm_n$gfd)
+axis_breaks <- c(0, 10, 100, 1000, 10000)
+p_units <- ggplot(storm_n, aes(gtropic, gfd, colour = class)) +
+  geom_abline(slope = 1, intercept = 0, linewidth = 0.25 / .pt,
+              colour = 'grey40', linetype = 'dashed') +
+  geom_point(alpha = 0.6, size = 1.4) +
+  scale_colour_manual(values = map_cols, drop = FALSE, name = NULL) +
+  scale_x_continuous(transform = scales::pseudo_log_trans(base = 10),
+                     breaks = axis_breaks, labels = scales::comma,
+                     limits = c(0, axis_max), expand = expansion(mult = 0.03)) +
+  scale_y_continuous(transform = scales::pseudo_log_trans(base = 10),
+                     breaks = axis_breaks, labels = scales::comma,
+                     limits = c(0, axis_max), expand = expansion(mult = 0.03)) +
+  labs(x = 'ADM2 flooded in G-TROPIC', y = 'ADM2 flooded in the GFD',
+       tag = 'b') +
+  theme_panel + theme(aspect.ratio = 1, legend.position = 'none')
+
+# ---- panel a: storms with a flood in either source, by year and source ----
+
+by_year <- storm_n %>%
+  mutate(class = factor(class, levels = class_names[c(3, 2, 1)])) %>%
+  count(year, class)
+p_year <- ggplot(by_year, aes(year, n, fill = class)) +
+  geom_col(width = 0.8) +
+  scale_fill_manual(values = map_cols, drop = FALSE, name = NULL) +
+  scale_x_continuous(breaks = seq(2000, 2018, 6)) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
+  labs(x = 'Year of storm', y = 'Storms with a flood', tag = 'a') +
+  theme_panel + theme(legend.position = 'none')
+
+# ---- panels c to e: three storms mapped by source ----
+
+land <- rnaturalearth::ne_countries(scale = 'medium', returnclass = 'sf') %>%
+  st_geometry()
+
+map_panels <- list()
+for (i in seq_along(map_storms)) {
+  sid <- storms$STORM_ID[storms$STORM_NAME == map_storms[i]]
+  track <- tracks %>% filter(STORM_ID == sid) %>% arrange(ISO_TIME)
+  cls <- if (sid %in% linked) {
+    pairs %>% filter(STORM_ID == sid) %>% select(ADM2_ID, class)
+  } else {
+    raw %>% filter(STORM_ID == sid) %>%
+      transmute(ADM2_ID, class = factor(if_else(FLOOD_EXPOSURE == 1,
+        class_names[2], class_names[4]), levels = class_names))
+  }
+  sel <- geometry %>% inner_join(cls, by = 'ADM2_ID')
+  bb <- st_bbox(sel)
+  half <- 0.55 * max(bb['xmax'] - bb['xmin'], bb['ymax'] - bb['ymin'])
+  half_y <- map_aspect * half
+  xc <- mean(c(bb['xmin'], bb['xmax']))
+  yc <- mean(c(bb['ymin'], bb['ymax']))
+  lat0 <- yc - 0.9 * half_y
+  lon1 <- xc + 0.92 * half
+  lon0 <- lon1 - scale_km / (111.32 * cos(lat0 * pi / 180))
+  cap <- 0.012 * 2 * half
+  map_panels[[i]] <- ggplot() +
+    geom_sf(data = land, fill = '#e0ded7', colour = NA) +
+    geom_sf(data = sel, aes(fill = class), colour = 'white',
+            linewidth = 0.08) +
+    geom_path(data = track, aes(LON, LAT), colour = 'white',
+              linewidth = 2.6 / .pt) +
+    geom_path(data = track, aes(LON, LAT), colour = 'black',
+              linewidth = 1 / .pt) +
+    annotate('segment', x = c(lon0, lon0, lon1), y = c(lat0, lat0 - cap,
+                                                       lat0 - cap),
+             xend = c(lon1, lon0, lon1), yend = c(lat0, lat0 + cap,
+                                                  lat0 + cap),
+             linewidth = 0.6 / .pt, colour = 'black') +
+    annotate('text', x = (lon0 + lon1) / 2, y = lat0 + 2 * cap,
+             label = paste(scale_km, 'km'), hjust = 0.5, vjust = 0,
+             size = 7 / .pt, family = 'Avenir') +
+    scale_fill_manual(values = map_cols, drop = FALSE, name = NULL) +
+    guides(fill = guide_legend(nrow = 1)) +
+    coord_sf(xlim = c(xc - half, xc + half), ylim = c(yc - half_y, yc + half_y),
+             expand = FALSE) +
+    labs(tag = paste0(letters[i + 2], '  ', sub('-', ' ', map_storms[i]))) +
+    theme_void(base_size = 11, base_family = 'Avenir') +
+    theme(text = element_text(family = 'Avenir', size = 11, face = 'plain',
+                              colour = 'black'),
+          plot.margin = margin(4, 4, 4, 4),
+          plot.tag = element_text(family = 'Avenir', size = 11, hjust = 0,
+                                  vjust = 1),
+          plot.tag.position = c(0.02, 0.98), plot.tag.location = 'panel',
+          panel.background = element_rect(fill = '#eef2f6', colour = '#c9c7c0',
+                                          linewidth = 0.6 / .pt),
+          legend.key = element_blank(), legend.key.size = unit(0.4, 'cm'),
+          legend.text = element_text(family = 'Avenir', size = 11))
+}
+
+map_legend <- cowplot::get_legend(map_panels[[1]])
+p_maps <- (map_panels[[1]] | map_panels[[2]] | map_panels[[3]]) &
+  theme(legend.position = 'none')
+
+p_top <- (p_year | p_units) + plot_layout(widths = c(1.1, 1))
+p_all <- p_top / p_maps / wrap_elements(full = map_legend) +
+  plot_layout(heights = c(1.15, 1.25, 0.1))
+
+# ---- save ----
+
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+ggsave(paste0(out, '/fig5_gfd_flood_agreement.png'), p_all, width = 9,
+       height = 8, dpi = 300, bg = 'white')

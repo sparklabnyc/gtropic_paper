@@ -29,9 +29,9 @@ list, track points and ADM2 polygons; writes `.rds` files to `output/prep/`
 rain and flood (a–c), each in its own colour with the tracks of the storms that
 exposed an ADM2, after Anderson et al. (2020, EHP 128:107009) Figure 5
 
-**02_fig2_case_storms**: Figure 2 — Hurricane Helene (2024) and Hurricane
-Patricia (2015), each in wind, precipitation and flood (a–f), with one colour
-bar per hazard shared by both storms
+**02_fig2_case_storms**: Figure 2 — Hurricane Helene (2024) and
+Hurricane Patricia (2015), each in wind, precipitation and flood (a–f), with one
+colour bar per hazard shared by both storms
 
 **03_fig3_radii_agreement**: Figure 3 — agreement between modelled wind and the
 IBTrACS wind radii, 2002–2025 (radii coverage begins 2002): for each storm, the
@@ -40,36 +40,34 @@ band by both; one dot per storm for the `top_n` storms with the most ADM2 at 34
 knots or more in each basin, coloured by that number; downloads the data itself
 and caches the storm summary in `output/prep/`
 
-**04_fig4_jaccard_agreement**: two figures on the agreement between distance, wind,
-rain and flood exposure: Hurricanes Ivan (2004) and Patricia (2015) mapped
-under each metric, one row per storm (`fig_exposure_map`), and the Jaccard index between each pair of metrics for the
-`top_n` storms of each basin with the most ADM2 exposed (among storms with a
-Jaccard index for every pair), one heatmap per basin with the ADM2 exposed under
-any metric as a last column (`fig4_jaccard_agreement`), and a supplementary figure with a histogram of the
-Jaccard index of every storm exposing at least `hist_min_adm2` (100) ADM2 for each
-pair of metrics, with the median (`figS_jaccard_histograms`)
-
-**05_table1_exposure_metrics**: Supplementary Table 1 — for each exposure metric
-(distance, wind, precipitation, flood) and storm basin, the storms, the ADM2 exposed
-at least once, the exposures per year and the storm exposing the most ADM2
-
-**06_fig5_rain_vs_stations**: Figure 4 — G-TROPIC (ERA5-Land) storm rain against
+**04_fig4_rain_vs_stations**: Figure 4 — G-TROPIC (ERA5-Land) storm rain against
 NOAA GHCN-Daily station rain in ADM2 spread across the basins, one scatter per ADM2
 (at most `country_cap` per country; station coverage outside the USA is thin);
 downloads the station inventory and per-station files into `data/ghcnd/`;
-also writes a supplementary table of agreement between stations
+also writes Supplementary Table 2, the agreement within and between stations
 
-**07_fig_gfd_flood_agreement**: agreement between G-TROPIC flood exposure (any
-flood event starting in the storm's window) and the Global Flood Database (GFD)
-in the ADM2-storm pairs the GFD observed, 2000–2018: the Jaccard index of each of
-the 99 storms with a flood in either source, by basin, dots sized by the pairs
-flooded in either source (a), and two storms in
-`map_storms` mapped by whether each ADM2 was flooded in both sources, in only one
-or in neither (b, c); reads `data/storm_adm2_flood_gfd.csv.gz`
+**05_fig5_gfd_flood_agreement**: Figure 5 — G-TROPIC flood exposure (any flood event
+starting in the storm's window) against the Global Flood Database (GFD), 2000–2018:
+the storms with a flood in either source by year, flooded in both, only in G-TROPIC or
+only in the GFD (a), the ADM2 flooded in each source for each of these storms, on log
+axes and coloured by the source (b), and three storms in `map_storms` mapped by
+whether each ADM2 was flooded in both sources, in only one or in neither, the last
+one a storm the GFD did not link (c to e); reads `data/storm_adm2_flood_gfd.csv.gz`
+
+**06_fig6_metric_agreement**: Figure 6 — agreement between distance, wind,
+precipitation and flood exposure: the Jaccard index between each pair of metrics
+for the `top_n` storms of each basin with the most ADM2 exposed (among storms with
+a Jaccard index for every pair), one heatmap per basin with the ADM2 exposed under
+any metric as a last column (a), beside the ADM2 exposed to the storm in
+`map_storm` (Hurricane Patricia, 2015) under each metric (b–e)
+
+**07_tableS1_exposure_metrics**: Supplementary Table 1 — for each exposure metric
+(distance, wind, precipitation, flood) and storm basin, the storms, the ADM2 exposed
+at least once, the exposures per year and the storm exposing the most ADM2
 
 ### Dependencies:
 Run 00 first; 01, 02, 04, 05, 06 and 07 read its `.rds` files. 03 is standalone.
-06 downloads about 100 MB of station files on first run.
+04 downloads about 100 MB of station files on first run.
 
 ## 3. Output
 
@@ -77,24 +75,21 @@ Run 00 first; 01, 02, 04, 05, 06 and 07 read its `.rds` files. 03 is standalone.
 
 **fig2_case_storms**: Figure 2
 
-**fig_radii_agreement**: Figure 3
+**fig3_radii_agreement**: Figure 3
 
-**fig_exposure_map**: Figure 7, two storms mapped under each exposure metric
+**fig4_rain_vs_stations**: Figure 4
 
-**fig4_jaccard_agreement**: Figure 6, Jaccard index heatmaps by basin
+**fig5_gfd_flood_agreement**: Figure 5, G-TROPIC against the Global Flood Database,
+storms flooded in each source by year, ADM2 flooded per storm in each source and
+three example storms mapped
 
-**figS_jaccard_histograms**: supplementary figure, histograms of the Jaccard index
-for each pair of metrics
+**fig6_metric_agreement**: Figure 6, Jaccard index heatmaps by basin beside one
+storm mapped under each exposure metric
 
-**fig5_rain_vs_stations**: Figure 4
+**tableS1_exposure_by_basin**: Supplementary Table 1 (`.csv`)
 
-**table_s_rain_station_agreement**: Supplementary Table 2, agreement within and
+**tableS2_rain_station_agreement**: Supplementary Table 2, agreement within and
 between stations for the Figure 4 ADM2 (`.csv`)
-
-**table_s_exposure_by_basin**: Supplementary Table 1 (`.csv`)
-
-**fig_gfd_flood_agreement**: Figure 5, G-TROPIC against the Global Flood Database, Jaccard
-index of each storm and two example storms mapped
 
 ## 4. Sensitivity analysis
 
@@ -106,20 +101,19 @@ index of each storm and two example storms mapped
 │   ├── 01_fig1_hazard_maps.R
 │   ├── 02_fig2_case_storms.R
 │   ├── 03_fig3_radii_agreement.R
-│   ├── 04_fig4_jaccard_agreement.R
-│   ├── 05_table1_exposure_metrics.R
-│   ├── 06_fig5_rain_vs_stations.R
-│   └── 07_fig_gfd_flood_agreement.R
+│   ├── 04_fig4_rain_vs_stations.R
+│   ├── 05_fig5_gfd_flood_agreement.R
+│   ├── 06_fig6_metric_agreement.R
+│   └── 07_tableS1_exposure_metrics.R
 ├── output
 │   ├── fig1_hazard_maps.png
 │   ├── fig2_case_storms.png
-│   ├── fig_radii_agreement.png
-│   ├── fig_exposure_map.png
-│   ├── fig4_jaccard_agreement.png
-│   ├── figS_jaccard_histograms.png
-│   ├── fig5_rain_vs_stations.png
-│   ├── table_s_exposure_by_basin.csv
-│   ├── fig_gfd_flood_agreement.png
+│   ├── fig3_radii_agreement.png
+│   ├── fig4_rain_vs_stations.png
+│   ├── fig5_gfd_flood_agreement.png
+│   ├── fig6_metric_agreement.png
+│   ├── tableS1_exposure_by_basin.csv
+│   ├── tableS2_rain_station_agreement.csv
 │   └── prep
 ├── create_folder_structure.R
 ├── README.md
@@ -127,7 +121,7 @@ index of each storm and two example storms mapped
 
 ## Dependencies
 
-* R 4.4.1: `gtropic`, `dplyr`, `tidyr`, `sf`, `ggplot2`, `patchwork`,
+* R 4.4.1: `gtropic`, `dplyr`, `tidyr`, `sf`, `ggplot2`, `patchwork`, `cowplot`,
   `ggnewscale`, `rnaturalearth`, `scales`, `readr`; font Avenir for the figures
 
 Versions are those the analysis was run under, not minimum requirements.
