@@ -59,8 +59,16 @@ NOAA GHCN-Daily station rain in ADM2 spread across the basins, one scatter per A
 downloads the station inventory and per-station files into `data/ghcnd/`;
 also writes a supplementary table of agreement between stations
 
+**07_fig_gfd_flood_agreement**: agreement between G-TROPIC flood exposure (any
+flood event starting in the storm's window) and the Global Flood Database (GFD)
+in the ADM2-storm pairs the GFD observed, 2000–2018: the Jaccard index of each of
+the 99 storms with a flood in either source, by basin, dots sized by the pairs
+flooded in either source (a), and two storms in
+`map_storms` mapped by whether each ADM2 was flooded in both sources, in only one
+or in neither (b, c); reads `data/storm_adm2_flood_gfd.csv.gz`
+
 ### Dependencies:
-Run 00 first; 01, 02, 04, 05 and 06 read its `.rds` files. 03 is standalone.
+Run 00 first; 01, 02, 04, 05, 06 and 07 read its `.rds` files. 03 is standalone.
 06 downloads about 100 MB of station files on first run.
 
 ## 3. Output
@@ -71,9 +79,9 @@ Run 00 first; 01, 02, 04, 05 and 06 read its `.rds` files. 03 is standalone.
 
 **fig_radii_agreement**: Figure 3
 
-**fig_exposure_map**: Figure 6, two storms mapped under each exposure metric
+**fig_exposure_map**: Figure 7, two storms mapped under each exposure metric
 
-**fig4_jaccard_agreement**: Figure 5, Jaccard index heatmaps by basin
+**fig4_jaccard_agreement**: Figure 6, Jaccard index heatmaps by basin
 
 **figS_jaccard_histograms**: supplementary figure, histograms of the Jaccard index
 for each pair of metrics
@@ -84,6 +92,9 @@ for each pair of metrics
 between stations for the Figure 4 ADM2 (`.csv`)
 
 **table_s_exposure_by_basin**: Supplementary Table 1 (`.csv`)
+
+**fig_gfd_flood_agreement**: Figure 5, G-TROPIC against the Global Flood Database, Jaccard
+index of each storm and two example storms mapped
 
 ## 4. Sensitivity analysis
 
@@ -97,7 +108,8 @@ between stations for the Figure 4 ADM2 (`.csv`)
 │   ├── 03_fig3_radii_agreement.R
 │   ├── 04_fig4_jaccard_agreement.R
 │   ├── 05_table1_exposure_metrics.R
-│   └── 06_fig5_rain_vs_stations.R
+│   ├── 06_fig5_rain_vs_stations.R
+│   └── 07_fig_gfd_flood_agreement.R
 ├── output
 │   ├── fig1_hazard_maps.png
 │   ├── fig2_case_storms.png
@@ -107,6 +119,7 @@ between stations for the Figure 4 ADM2 (`.csv`)
 │   ├── figS_jaccard_histograms.png
 │   ├── fig5_rain_vs_stations.png
 │   ├── table_s_exposure_by_basin.csv
+│   ├── fig_gfd_flood_agreement.png
 │   └── prep
 ├── create_folder_structure.R
 ├── README.md

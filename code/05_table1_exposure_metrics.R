@@ -9,8 +9,8 @@ library(tidyr)
 max_dist_km <- 100        # distance: km from track
 wind_kt <- 34             # wind: peak sustained knots
 min_rain_mm <- 75         # rain: total mm in the storm window
-flood_rule <- 'prop_pop'  # flood rule: 'prop_pop', 'centroid' or 'any'
-min_flood_prop <- 0.10    # prop_pop cutoff
+flood_rule <- 'any'       # flood rule: 'prop_pop', 'centroid' or 'any'
+min_flood_prop <- 0.10    # cutoff, used if rule is prop_pop
 link_km <- 500            # rain and flood: storm track within this distance
 days_before <- 2          # rain and flood window: days before closest approach
 days_after <- 1           # rain and flood window: days after closest approach
@@ -44,8 +44,8 @@ spec <- tibble(
            ' km of storm track'),
     paste0('Modelled peak sustained surface wind of ', wind_kt,
            ' knots or more at the ADM2 population-weighted centroid'),
-    paste0('ADM2 cumulative precipitation of ', min_rain_mm, ' mm or more from ',
-           window),
+    paste0('ADM2 cumulative precipitation of ', min_rain_mm,
+           ' mm or more from ', window),
     paste0('Flood event with a start date ', days_before, ' d before to ',
            days_after, ' d after the storm\'s closest approach, ',
            case_when(flood_rule == 'prop_pop' ~

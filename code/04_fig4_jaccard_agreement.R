@@ -14,8 +14,8 @@ library(ggplot2)
 max_dist_km <- 100        # distance: km from track
 wind_kt <- 34             # wind: peak sustained knots
 min_rain_mm <- 75         # rain: total mm in the storm window
-flood_rule <- 'prop_pop'  # flood rule: 'prop_pop', 'centroid' or 'any'
-min_flood_prop <- 0.10    # prop_pop cutoff
+flood_rule <- 'any'       # flood rule: 'prop_pop', 'centroid' or 'any'
+min_flood_prop <- 0.10    # cutoff, used if rule is prop_pop
 years <- 2000:2025        # storm genesis years (flood starts in 2000)
 map_storms <- c('Ivan-2004', 'Patricia-2015')    # storms to map, in Figure 6
 map_extents <- list(c(-98, -58, 8, 46),            # lon min, max, lat min, max
