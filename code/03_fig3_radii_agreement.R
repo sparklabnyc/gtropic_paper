@@ -1,6 +1,6 @@
 
-# Agreement of modelled wind with IBTrACS wind radii, by basin and storm.
-# Each storm: percent of the ADM2 within 500 km of its track in the same band.
+# Agreement of modelled wind with IBTrACS wind radii: percent of the ADM2 within
+# 500 km of a storm's track in the same band, histograms (Fig 3) and dots (S1).
 
 library(gtropic)
 library(dplyr)
@@ -124,7 +124,7 @@ theme_fig <- theme_classic(base_size = 11, base_family = 'Avenir') +
                                   margin = margin(4, 4, 4, 4)),
         strip.background = element_blank(), strip.clip = 'off',
         panel.grid = element_blank(),
-        plot.margin = margin(5.5, 15, 5.5, 5.5))
+        plot.margin = margin(5.5, 24, 5.5, 5.5))
 
 vmax <- max(storms$n_mod34)
 
@@ -137,12 +137,15 @@ fill_scale <- scale_fill_gradientn(
   name = 'ADM2 with modelled winds\nof 34 knots or more')
 
 panels <- list()
+hists <- list()
 for (b in basins$basin) {
   sb <- filter(storms, basin == b)     # every storm of the basin
   tb <- filter(top, basin == b)        # its largest storms
   med <- median(sb$pct)                # the median reported in the text
+  ttl <- paste0(letters[match(b, basins$basin)], '  ',
+                basins$name[basins$basin == b])
 
-  p_hist <- ggplot(sb, aes(pct)) +
+  hists[[b]] <- ggplot(sb, aes(pct)) +
     geom_histogram(binwidth = 5, boundary = 0, fill = 'grey70',
                    colour = 'white', linewidth = 0.2) +
     geom_vline(xintercept = med, linetype = 2, colour = 'black',
@@ -150,19 +153,19 @@ for (b in basins$basin) {
     annotate('text', x = med, y = Inf, label = sprintf('%.1f%%', med),
              hjust = 1.15, vjust = 1.4, size = 11 / .pt, family = 'Avenir') +
     scale_x_continuous(breaks = c(0, 50, 100),
+                       labels = scales::label_percent(scale = 1),
                        guide = guide_axis(cap = 'upper')) +
     coord_cartesian(xlim = c(lo - 2, 102)) +
     scale_y_continuous(expand = expansion(mult = c(0, 0.3))) +
-    labs(title = basins$name[basins$basin == b], x = NULL, y = NULL) +
+    labs(title = ttl, x = 'Percent in the same band', y = 'Storms') +
     theme_fig +
-    theme(plot.title = element_text(family = 'Avenir', size = 11, hjust = 0),
-          axis.text.x = element_blank(), axis.ticks.x = element_blank())
+    theme(plot.title = element_text(family = 'Avenir', size = 11, hjust = 0))
 
   tb <- tb %>% mutate(row = as.integer(droplevels(storm)))
   diamonds <- tb %>%
     reframe(x = pct + c(-1, 0, 1, 0) * diamond_w,
             y = row + c(0, 1, 0, -1) * diamond_h, .by = c(STORM_ID, n_mod34))
-  p_dots <- ggplot(tb) +
+  panels[[b]] <- ggplot(tb) +
     geom_segment(aes(x = lo, xend = 100, y = row, yend = row),
                  colour = 'grey85', linewidth = 0.25) +
     geom_polygon(data = diamonds, aes(x, y, group = STORM_ID, fill = n_mod34),
@@ -174,10 +177,10 @@ for (b in basins$basin) {
                        labels = scales::label_percent(scale = 1),
                        guide = guide_axis(cap = 'upper')) +
     fill_scale + guides(fill = 'none') +
-    labs(x = if (b %in% c('WP', 'IO', 'SH'))
+    labs(title = ttl, x = if (b %in% c('WP', 'IO', 'SH'))
            'Percent in the same band' else NULL, y = NULL) +
-    theme_fig
-  panels[[b]] <- p_hist / p_dots + plot_layout(heights = c(0.75, 2.2))
+    theme_fig +
+    theme(plot.title = element_text(family = 'Avenir', size = 11, hjust = 0))
 }
 
 p_bar <- ggplot(tb, aes(pct, storm, fill = n_mod34)) + geom_point() +
@@ -194,6 +197,10 @@ bar_el <- wrap_elements(full = cowplot::get_legend(p_bar))
 
 p_radii <- wrap_plots(panels[['AL']], panels[['EP']], panels[['WP']],
                       panels[['IO']], panels[['SH']], bar_el, ncol = 3)
+p_hist <- wrap_plots(hists[['AL']], hists[['EP']], hists[['WP']],
+                     hists[['IO']], hists[['SH']], ncol = 3)
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
-ggsave(paste0(out, '/fig3_radii_agreement.png'), p_radii, width = 9,
-       height = 7.4, dpi = 300, bg = 'white')
+ggsave(paste0(out, '/fig3_radii_agreement.png'), p_hist, width = 9,
+       height = 4.6, dpi = 300, bg = 'white')
+ggsave(paste0(out, '/figS1_radii_storms.png'), p_radii, width = 9,
+       height = 6.6, dpi = 300, bg = 'white')

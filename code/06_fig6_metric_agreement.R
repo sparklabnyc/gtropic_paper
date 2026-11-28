@@ -94,7 +94,7 @@ sel <- geometry %>%
              by = 'ADM2_ID') %>%
   mutate(metric = factor(metric, levels = metrics))
 tags <- tibble(metric = factor(metrics, levels = metrics),
-               label = paste0(letters[2:5], '  ', metric_names[metrics]),
+               label = paste0(letters[6:9], '  ', metric_names[metrics]),
                x = ext[1] + 0.02 * diff(ext[1:2]),
                y = ext[4] - 0.02 * diff(ext[3:4]))
 lat0 <- ext[3] + 0.06 * diff(ext[3:4])
@@ -172,6 +172,13 @@ cat('\nstorms in panel a:', n_distinct(heat$STORM_ID), ' ADM2 exposed under any 
 print(heat %>% group_by(pair) %>%
   summarise(median = median(jaccard), min = min(jaccard), max = max(jaccard)))
 cat('share of indices above 0.5:', mean(heat$jaccard > 0.5), '\n')
+cat('storm with the highest index for each pair\n')
+print(heat %>% group_by(pair) %>% slice_max(jaccard, n = 1) %>%
+  select(pair, STORM_NAME, jaccard))
+cat('highest index by basin, and indices of exactly 0\n')
+print(heat %>% group_by(name) %>%
+  summarise(max = round(max(jaccard), 2), zeros = sum(jaccard == 0),
+            .groups = 'drop'))
 cat('storms with distance-wind index above 0.5, by basin\n')
 print(heat %>% filter(pair == 'Distance, wind', jaccard > 0.5) %>% count(name))
 print(heat %>% group_by(STORM_NAME) %>% summarise(mean = mean(jaccard)) %>%
@@ -190,7 +197,9 @@ heat <- mutate(heat, pair = factor(pair, levels = x_levels))
 p_heat <- ggplot() +
   geom_tile(data = heat, aes(pair, storm, fill = jaccard),
             colour = 'white', linewidth = 0.2) +
-  facet_wrap(~ name, ncol = 1, scales = 'free_y', axes = 'margins') +
+  facet_wrap(~ name, ncol = 1, scales = 'free_y', axes = 'margins',
+             labeller = as_labeller(setNames(paste0(letters[1:5], '  ', basins$name),
+                                             basins$name))) +
   scale_y_discrete(labels = setNames(heat$STORM_NAME, heat$STORM_ID)) +
   scale_fill_viridis_c(option = 'magma', direction = -1, limits = c(0, 1),
                        breaks = c(0, 0.5, 1),
@@ -210,7 +219,7 @@ p_heat <- ggplot() +
                         direction = 'horizontal',
                         theme = theme(legend.key.width = unit(5, 'cm'),
                                       legend.key.height = unit(0.25, 'cm')))) +
-  labs(x = NULL, y = NULL, tag = 'a') +
+  labs(x = NULL, y = NULL) +
   theme_classic(base_size = 11, base_family = 'Avenir') +
   theme(text = element_text(family = 'Avenir', size = 11, face = 'plain',
                             colour = 'black'),

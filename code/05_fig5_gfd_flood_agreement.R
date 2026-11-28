@@ -99,11 +99,10 @@ theme_panel <- theme_classic(base_size = 11, base_family = 'Avenir') +
 
 axis_max <- max(storm_n$gtropic, storm_n$gfd)
 axis_breaks <- c(0, 10, 100, 1000, 10000)
-p_units <- ggplot(storm_n, aes(gtropic, gfd, colour = class)) +
+p_units <- ggplot(storm_n, aes(gtropic, gfd)) +
   geom_abline(slope = 1, intercept = 0, linewidth = 0.25 / .pt,
               colour = 'grey40', linetype = 'dashed') +
-  geom_point(alpha = 0.6, size = 1.4) +
-  scale_colour_manual(values = map_cols, drop = FALSE, name = NULL) +
+  geom_point(shape = 16, size = 2, alpha = 0.5, colour = 'grey30') +
   scale_x_continuous(transform = scales::pseudo_log_trans(base = 10),
                      breaks = axis_breaks, labels = scales::comma,
                      limits = c(0, axis_max), expand = expansion(mult = 0.03)) +
@@ -112,20 +111,26 @@ p_units <- ggplot(storm_n, aes(gtropic, gfd, colour = class)) +
                      limits = c(0, axis_max), expand = expansion(mult = 0.03)) +
   labs(x = 'ADM2 flooded in G-TROPIC', y = 'ADM2 flooded in the GFD',
        tag = 'b') +
-  theme_panel + theme(aspect.ratio = 1, legend.position = 'none')
+  theme_panel + theme(aspect.ratio = 1, legend.position = 'none',
+                      plot.tag.location = 'plot', plot.tag.position = c(0, 1))
 
-# ---- panel a: storms with a flood in either source, by year and source ----
+# ---- panel a: storms with a flood in each source, by year ----
 
-by_year <- storm_n %>%
-  mutate(class = factor(class, levels = class_names[c(3, 2, 1)])) %>%
-  count(year, class)
-p_year <- ggplot(by_year, aes(year, n, fill = class)) +
-  geom_col(width = 0.8) +
-  scale_fill_manual(values = map_cols, drop = FALSE, name = NULL) +
-  scale_x_continuous(breaks = seq(2000, 2018, 6)) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
+by_year <- storm_n %>% group_by(year) %>%
+  summarise(`G-TROPIC` = sum(gtropic > 0), GFD = sum(gfd > 0)) %>%
+  tidyr::pivot_longer(-year, names_to = 'source', values_to = 'n')
+print(by_year %>% tidyr::pivot_wider(names_from = source, values_from = n), n = 19)
+p_year <- ggplot(by_year, aes(year, n, group = source)) +
+  geom_line(linewidth = 0.5, colour = 'grey20') +
+  geom_text(data = filter(by_year, year == gfd_last),
+            aes(label = source), hjust = 0, nudge_x = 0.4, size = 11 / .pt,
+            family = 'Avenir', colour = 'grey20') +
+  scale_x_continuous(breaks = seq(2000, 2018, 6),
+                     expand = expansion(mult = c(0.03, 0.28))) +
+  scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.05))) +
   labs(x = 'Year of storm', y = 'Storms with a flood', tag = 'a') +
-  theme_panel + theme(legend.position = 'none')
+  theme_panel + theme(aspect.ratio = 0.55, legend.position = 'none',
+                      plot.tag.location = 'plot', plot.tag.position = c(0, 1))
 
 # ---- panels c to e: three storms mapped by source ----
 
@@ -184,6 +189,7 @@ for (i in seq_along(map_storms)) {
           panel.background = element_rect(fill = '#eef2f6', colour = '#c9c7c0',
                                           linewidth = 0.6 / .pt),
           legend.key = element_blank(), legend.key.size = unit(0.4, 'cm'),
+          legend.key.spacing.x = unit(10, 'pt'),
           legend.text = element_text(family = 'Avenir', size = 11))
 }
 
@@ -191,12 +197,14 @@ map_legend <- cowplot::get_legend(map_panels[[1]])
 p_maps <- (map_panels[[1]] | map_panels[[2]] | map_panels[[3]]) &
   theme(legend.position = 'none')
 
-p_top <- (p_year | p_units) + plot_layout(widths = c(1.1, 1))
+p_top <- ((p_year | p_units) + plot_layout(widths = c(1.8, 1)))
+p_top <- (plot_spacer() | p_top | plot_spacer()) +
+  plot_layout(widths = c(0.0525, 0.885, 0.0625))
 p_all <- p_top / p_maps / wrap_elements(full = map_legend) +
-  plot_layout(heights = c(1.15, 1.25, 0.1))
+  plot_layout(heights = c(0.9, 1.25, 0.1))
 
 # ---- save ----
 
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
 ggsave(paste0(out, '/fig5_gfd_flood_agreement.png'), p_all, width = 9,
-       height = 8, dpi = 300, bg = 'white')
+       height = 7.4, dpi = 300, bg = 'white')

@@ -214,7 +214,8 @@ print(as.data.frame(table_s2), right = FALSE)
 labels <- summary %>%
   mutate(name = if_else(nchar(ADM2_NAME) > 22,
                         paste0(substr(ADM2_NAME, 1, 21), '…'), ADM2_NAME),
-         label = paste0(name, ', ', sub(' \\(country\\)', '', WHO_ENTITY), '\n',
+         label = paste0(letters[row_number()], '  ', name, ', ',
+                        sub(' \\(country\\)', '', WHO_ENTITY), '\n',
                         'storms: ', storms, '; stations: ', stations),
          label = factor(label, levels = label),
          rho_text = sprintf('rho = %.2f', rho))
@@ -253,7 +254,8 @@ p <- ggplot(plot_data, aes(rain_mm, station_mm)) +
         axis.ticks = element_line(linewidth = 0.25 / .pt, colour = 'black'),
         strip.text = element_text(family = 'Avenir', size = 11, hjust = 0,
                                   margin = margin(4, 4, 4, 4)),
-        strip.background = element_blank(), panel.grid = element_blank(),
+        strip.background = element_blank(), strip.clip = 'off',
+        panel.grid = element_blank(),
         plot.margin = margin(10, 16, 10, 10), aspect.ratio = 1,
         panel.spacing = unit(1.2, 'lines'))
 ggsave(paste0(out, '/fig4_rain_vs_stations.png'), p, width = 9,
