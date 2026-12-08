@@ -11,7 +11,8 @@ library(patchwork)
 # ---- settings (edit here) ----
 
 wind_kts <- c(34, 64)         # wind thresholds of the outlines
-case_rows <- c('Hurricane Helene', 'Hurricane Patricia')  # row labels
+case_rows <- c('Hurricane Helene (2024)',   # row labels
+               'Hurricane Patricia (2015)')
 case_storms <- c('Helene-2024', 'Patricia-2015')    # as 'Name-YYYY'
 case_extents <- list(c(-98, -69.5, 17.5, 43.5),        # lon min, max, lat min, max
                      c(-108, -83, 7, 29.25))

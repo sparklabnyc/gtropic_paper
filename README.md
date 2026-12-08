@@ -28,7 +28,9 @@ Hurricane Patricia (2015), each in wind, precipitation and flood
 modelled wind and the IBTrACS wind radii, 2002–2025
 
 **04_fig4_rain_vs_stations**: Figure 4 — G-TROPIC (ERA5-Land) storm rain against
-NOAA GHCN-Daily station rain in ADM2 spread across the basins. 
+NOAA GHCN-Daily station rain in the two ADM2 of each basin with the most
+stations (one per country, each with at least 30 storms that have station rain,
+ten of them at 75 mm or more).
 Also writes Supplementary Table 2, the agreement within and between stations
 
 **05_fig5_gfd_flood_agreement**: Figure 5 — G-TROPIC flood exposure against the Global Flood Database (GFD). Reads

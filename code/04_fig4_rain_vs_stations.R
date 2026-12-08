@@ -1,5 +1,5 @@
-
-# G-TROPIC storm rain against ground station rain in ADM2 spread across basins.
+# G-TROPIC storm rain against ground station rain, in the ADM2 of each basin
+# with the most stations, one per country.
 
 library(gtropic)
 library(dplyr)
@@ -10,20 +10,13 @@ library(ggplot2)
 # ---- settings (edit here) ----
 
 basin_order <- c('AL', 'EP', 'WP', 'IO', 'SH')   # order of the panels
+# ADM2 picked per basin, one per country: two, and a third in the two
+# basins with the most storms
+per_basin <- c(AL = 2, EP = 2, WP = 3, IO = 2, SH = 3)
+min_storms <- 30          # picks: storms with complete station rain
+min_wet <- 10             # picks: of those storms, the ones at the rain cut
 buffer_km <- 25           # stations count if this close to the ADM2 boundary
-candidates <- c('52423323B83657020181819',  # Monroe, Florida, United States
-                '52423323B15178674781049',  # Franklin, Florida, United States
-                '27666195B56820248384798',  # La Ceiba, Honduras
-                '50627088B42356664126835',  # San Agustin Loxicha, Mexico
-                '2640588B36426397400836',   # Rizal, Philippines
-                '22064153B44963787773880',  # Miyazaki, Japan
-                '17275852B87782309196497',  # Qionghaishi, China
-                '76128533B29873478326363',  # Puducherry, India
-                '16705992B59490572634285',  # Comilla, Bangladesh
-                '25037944B37494903355321',  # Belyuen, Australia
-                '14151628B98370545668292',  # Ba, Fiji
-                '10022922B32937301443957')  # Toamasina I, Madagascar
-refresh <- FALSE          # TRUE to fetch the ADM2 names and windows again
+refresh <- FALSE          # TRUE to rebuild the saved stations and windows
 station_first <- 2005     # stations must start by this year ...
 station_last <- 2015      # ... and run to at least this year
 rain_cut_mm <- 75         # exposure threshold, for the lines and agreement
@@ -34,7 +27,7 @@ out <- 'output'           # figure folder
 
 # ---- setup ----
 
-sf_use_s2(FALSE)   # planar point-in-polygon
+sf_use_s2(FALSE)   # planar distances
 gtropic_cache_enable()
 pairs <- readRDS(paste0(prep, '/pairs_', prep_years, '.rds'))
 storms <- readRDS(paste0(prep, '/storms_', prep_years, '.rds'))
@@ -57,7 +50,19 @@ stations <- read_fwf(paste0(ghcn, '/ghcnd-inventory.txt'),
   st_as_sf(coords = c('lon', 'lat'), crs = 4326)
 cat('\nstations with daily rain records:', nrow(stations), '\n')
 
-# ---- the ADM2 shown: name, country and main basin ----
+# ---- stations near each ADM2: inside it or within the buffer ----
+
+file_near <- paste0(prep, '/rain_stations_near.rds')
+if (refresh || !file.exists(file_near)) {
+  shapes <- geometry %>% select(ADM2_ID) %>% st_transform('+proj=eqearth')
+  points <- st_transform(stations, '+proj=eqearth')
+  hits <- st_is_within_distance(shapes, points, dist = buffer_km * 1000)
+  saveRDS(tibble(ADM2_ID = rep(shapes$ADM2_ID, lengths(hits)),
+                 station = points$id[unlist(hits)]) %>% distinct(), file_near)
+}
+near <- readRDS(file_near)
+
+# ---- names and countries of the ADM2 ----
 
 file_adm2 <- paste0(prep, '/adm2_names.rds')
 if (refresh || !file.exists(file_adm2)) {
@@ -67,75 +72,105 @@ if (refresh || !file.exists(file_adm2)) {
             select(ADM2_ID, ADM2_NAME, ADM2_GROUP, WHO_ENTITY), file_adm2)
 }
 adm2 <- readRDS(file_adm2)
-pool <- pairs %>% filter(ADM2_ID %in% candidates) %>%
+
+# ---- shortlist: ADM2 with a station and enough storms, by stations ----
+
+shortlist <- pairs %>%
   left_join(select(storms, STORM_ID, basin), by = 'STORM_ID') %>%
-  count(ADM2_ID, basin) %>% group_by(ADM2_ID) %>%
-  slice_max(n, n = 1, with_ties = FALSE) %>% ungroup() %>%
-  select(ADM2_ID, basin) %>% inner_join(adm2, by = 'ADM2_ID')
-cat('\nADM2 shown:', nrow(pool), '\n')
+  group_by(ADM2_ID, basin) %>%
+  summarise(n = n(), wet = sum(rain_mm >= rain_cut_mm), .groups = 'drop') %>%
+  group_by(ADM2_ID) %>%
+  summarise(basin = basin[which.max(n)], linked = sum(n), wet = sum(wet)) %>%
+  filter(linked >= min_storms, wet >= min_wet) %>%
+  inner_join(count(near, ADM2_ID, name = 'near'), by = 'ADM2_ID') %>%
+  inner_join(adm2, by = 'ADM2_ID') %>%
+  arrange(desc(near), desc(linked))
+cat('\nADM2 on the shortlist, by main basin\n')
+print(count(shortlist, basin))
 
-buffered <- geometry %>% filter(ADM2_ID %in% pool$ADM2_ID) %>%
-  select(ADM2_ID) %>% st_transform('+proj=eqearth') %>%
-  st_buffer(buffer_km * 1000)
-near <- st_join(st_transform(stations, '+proj=eqearth'), buffered) %>%
-  st_drop_geometry() %>% filter(!is.na(ADM2_ID)) %>%
-  select(station = id, ADM2_ID)
-
-# ---- rain window of each storm in the ADM2, one year at a time ----
+# ---- rain window of each storm in the shortlist, one year at a time ----
 
 file_windows <- paste0(prep, '/rain_windows.rds')
 if (refresh || !file.exists(file_windows) ||
-    !all(pool$ADM2_ID %in% readRDS(file_windows)$ADM2_ID)) {
+    !all(shortlist$ADM2_ID %in% readRDS(file_windows)$ADM2_ID)) {
   windows <- list()
   for (y in sort(unique(pairs$season))) {
     g <- gtropic_data(date_range = c(y, y), tables = 'storm_metadata',
                       confirm = FALSE, quiet = TRUE)
     windows[[as.character(y)]] <- as.data.frame(g$links) %>%
-      filter(ADM2_ID %in% pool$ADM2_ID, PRECIP_IN_FIELD) %>%
+      filter(ADM2_ID %in% shortlist$ADM2_ID, PRECIP_IN_FIELD) %>%
       transmute(ADM2_ID, STORM_ID, start = as.Date(PRECIP_WINDOW_START),
                 end = as.Date(PRECIP_WINDOW_END))
   }
   saveRDS(bind_rows(windows), file_windows)
 }
-windows <- readRDS(file_windows) %>% filter(ADM2_ID %in% pool$ADM2_ID) %>%
+windows <- readRDS(file_windows) %>%
   inner_join(select(pairs, ADM2_ID, STORM_ID, rain_mm),
              by = c('ADM2_ID', 'STORM_ID')) %>%
   left_join(select(storms, STORM_ID, STORM_NAME), by = 'STORM_ID')
 
-# ---- station files: every station near each ADM2 ----
+# ---- pick: down each basin's list, the first ADM2 with enough storms ----
 
-used <- near %>% filter(ADM2_ID %in% pool$ADM2_ID)
-need <- distinct(used, station) %>%
-  mutate(file = paste0(ghcn, '/by_station/', station, '.csv.gz'))
-for (i in seq_len(nrow(need))) {
-  if (!file.exists(need$file[i])) {
-    try(suppressWarnings(download.file(
-      paste0(noaa, '/by_station/', need$station[i], '.csv.gz'), need$file[i],
-      quiet = TRUE, mode = 'wb')), silent = TRUE)
+picked <- list()   # station rain per storm, one table per ADM2 picked
+tried <- list()    # one row per ADM2 tried, to print
+for (b in basin_order) {
+  queue <- filter(shortlist, basin == b)
+  taken <- character()   # countries already picked in this basin
+  i <- 0
+  while (length(taken) < per_basin[[b]] && i < nrow(queue)) {
+    i <- i + 1
+    if (queue$ADM2_GROUP[i] %in% taken) next
+    id <- queue$ADM2_ID[i]
+    # station files of this ADM2, downloaded once
+    files <- near %>% filter(ADM2_ID == id) %>%
+      mutate(file = paste0(ghcn, '/by_station/', station, '.csv.gz'))
+    for (k in seq_len(nrow(files))) {
+      if (!file.exists(files$file[k])) {
+        try(suppressWarnings(download.file(
+          paste0(noaa, '/by_station/', files$station[k], '.csv.gz'),
+          files$file[k], quiet = TRUE, mode = 'wb')), silent = TRUE)
+      }
+    }
+    files <- filter(files, file.exists(file))
+    if (nrow(files) == 0) next
+    # daily rain in mm, without the values the provider flagged
+    obs <- lapply(files$file, read_csv, show_col_types = FALSE,
+                  col_names = FALSE,
+                  col_types = cols_only(X1 = 'c', X2 = 'c', X3 = 'c',
+                                        X4 = 'd', X6 = 'c')) %>%
+      bind_rows() %>% filter(X3 == 'PRCP', is.na(X6), !is.na(X4)) %>%
+      transmute(station = X1, date = as.Date(X2, format = '%Y%m%d'),
+                prcp = X4 / 10)
+    # station rain over each storm window, for stations with every day
+    rain <- windows %>% filter(ADM2_ID == id) %>%
+      inner_join(obs, by = join_by(between(y$date, x$start, x$end))) %>%
+      group_by(ADM2_ID, STORM_ID, STORM_NAME, rain_mm, station, start,
+               end) %>%
+      summarise(days = n(), station_mm = sum(prcp), .groups = 'drop') %>%
+      filter(days == as.integer(end - start) + 1)
+    matched <- distinct(rain, STORM_ID, rain_mm)
+    keep <- nrow(matched) >= min_storms &&
+      sum(matched$rain_mm >= rain_cut_mm) >= min_wet
+    tried[[id]] <- tibble(ADM2_ID = id, near = queue$near[i],
+                          storms = nrow(matched),
+                          wet = sum(matched$rain_mm >= rain_cut_mm),
+                          picked = keep)
+    if (keep) {
+      taken <- c(taken, queue$ADM2_GROUP[i])
+      picked[[id]] <- rain
+    }
   }
 }
-need <- need %>% filter(file.exists(file))
-cat('\nstation files downloaded:', nrow(need), '\n')
+cat('\nADM2 tried, in order, with the storms that have station rain\n')
+print(bind_rows(tried) %>% inner_join(shortlist, by = c('ADM2_ID', 'near'),
+                                      suffix = c('', '_linked')) %>%
+        select(basin, ADM2_NAME, ADM2_GROUP, near, storms, wet, picked) %>%
+        as.data.frame())
+station_storm <- bind_rows(picked)
+pool <- shortlist %>% filter(ADM2_ID %in% names(picked)) %>%
+  select(ADM2_ID, basin, ADM2_NAME, ADM2_GROUP, WHO_ENTITY)
 
-# ---- daily rain at the ADM2's stations, in mm ----
-
-files <- lapply(need$file, read_csv, show_col_types = FALSE, col_names = FALSE,
-                col_types = cols_only(X1 = 'c', X2 = 'c', X3 = 'c', X4 = 'd',
-                                      X6 = 'c'))
-obs <- bind_rows(files) %>%
-  filter(X3 == 'PRCP', is.na(X6), !is.na(X4)) %>%
-  transmute(station = X1, date = as.Date(X2, format = '%Y%m%d'),
-            prcp = X4 / 10) %>%
-  inner_join(select(used, station, ADM2_ID), by = 'station',
-             relationship = 'many-to-many')
-
-# ---- station rain over each storm window ----
-
-station_storm <- windows %>%
-  inner_join(obs, by = join_by(ADM2_ID, between(y$date, x$start, x$end))) %>%
-  group_by(ADM2_ID, STORM_ID, STORM_NAME, rain_mm, station, start, end) %>%
-  summarise(days = n(), station_mm = sum(prcp), .groups = 'drop') %>%
-  filter(days == as.integer(end - start) + 1)
+# ---- mean station rain for each storm ----
 
 storm_rain <- station_storm %>%
   group_by(ADM2_ID, STORM_ID, STORM_NAME, rain_mm) %>%

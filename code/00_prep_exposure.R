@@ -22,8 +22,8 @@ dir.create(out, showWarnings = FALSE, recursive = TRUE)
 # ---- one year at a time ----
 for (y in years) {
   g <- gtropic_data(date_range = c(y, y),
-                    tables = c('wind', 'precip', 'flood', 'storm_metadata',
-                               'tracks'),
+                    tables = c('wind', 'precip', 'storm_metadata', 'tracks',
+                               if (y >= flood_start) 'flood'),
                     confirm = FALSE, quiet = TRUE)
   links <- as.data.frame(g$links)
 
@@ -50,8 +50,8 @@ for (y in years) {
                                                FLOOD_WINDOW_END))) %>%
       group_by(ADM2_ID, STORM_ID) %>%
       summarise(flood_events = n_distinct(FLOOD_START_DATE),
-                flood_prop_pop = max(coalesce(PROP_FLOODED_POP, 0)),
-                flood_centroid = any(as.logical(FLOODED_POP_CENTROID),
+                flood_prop_pop = max(coalesce(PROP_POP_IN_FLOOD_REPORT, 0)),
+                flood_centroid = any(as.logical(POP_CENTROID_IN_FLOOD_REPORT),
                                      na.rm = TRUE), .groups = 'drop')
   }
 

@@ -1,5 +1,5 @@
 
-# Agreement of modelled wind with IBTrACS wind radii: percent of the ADM2 within
+# Agreement of modeled wind with IBTrACS wind radii: percent of the ADM2 within
 # 500 km of a storm's track in the same band, histograms (Fig 3) and dots (S1).
 
 library(gtropic)
@@ -134,7 +134,7 @@ fill_scale <- scale_fill_gradientn(
   transform = scales::new_transform('pn', function(x) sqrt(x - 1),
                                     function(y) y^2 + 1),
   limits = c(1, vmax), breaks = c(1, 100, 500, 1000),
-  name = 'ADM2 with modelled winds\nof 34 knots or more')
+  name = 'ADM2 with modeled winds\nof 34 knots or more')
 
 panels <- list()
 hists <- list()
