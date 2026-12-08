@@ -1,217 +1,150 @@
-# Schematic of the G-TROPIC pipeline: source data, backend, Dataverse dataset
-# and the gtropic R package. Positions are in inches on a 9 x 8 page.
+# Schematic of the G-TROPIC pipeline: sources, pipeline, dataset, package and
+# maps of one storm. Positions are in inches on a 9 x 4.65 page.
 
 library(dplyr)
+library(sf)
 library(ggplot2)
+library(cowplot)
 
 # ---- settings (edit here) ----
 
-out <- 'output'           # figure folder
-fig_w <- 9                # figure width in inches
-fig_h <- 8                # figure height in inches
-fill_stage <- 'grey95'    # fill of the wide stage boxes
-iy <- 7.30                # centre height of the source icons
+case_storm <- 'Helene-2024'           # example storm, as 'Name-YYYY'
+case_extent <- c(-91, -75, 24.5, 37.5)   # lon min, max, lat min, max
+frame_km <- 500               # maps show ADM2 units within this of the track
+logo_file <- 'data/gtropic_logo.png'  # G-TROPIC logo
+prep <- 'output/prep'         # data folder
+prep_years <- '1980_2025'     # year range in the prep file names
+out <- 'output'               # figure folder
+fig_w <- 9                    # figure width in inches
+fig_h <- 4.65                 # figure height in inches
+map_in <- 1.1                 # width and height of each map in inches
 
-# ---- source data: one row per source, with how often it is updated ----
+# ---- setup ----
 
-sources <- tribble(
-  ~x,   ~label,                                    ~update,
-  0.92, 'geoBoundaries\nADM2 unit\nboundaries',
-  'One fixed set\nfor all years',
-  2.71, 'GHS-POP\npopulation\ngrid',
-  'Fixed release,\nfive-year epochs',
-  4.50, 'IBTrACS\nstorm tracks\nand intensity',
-  'Updated three\ntimes a week',
-  6.29, 'ERA5-Land\nhourly\nprecipitation',
-  'Updated daily,\nfive days behind',
-  8.08, 'Groundsource\nflood polygons\nfrom news reports',
-  'Fixed release,\n2000 to Jan 2026'
+grey <- c('#3a3a3a', '#6e6e6e', '#a3a3a3', '#cfcfcf', '#ededed')
+blue <- c('#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#1c5cab', '#0d366b')
+green <- c('#e4f1e8', '#b9ddc4', '#83c39b', '#4ba277', '#227d5c', '#0c5240')
+purple <- c('#ece7f3', '#cfc3e3', '#ad99cf', '#8a6bb5', '#6a4696', '#472a6b')
+pairs <- readRDS(paste0(prep, '/pairs_', prep_years, '.rds'))
+storms <- readRDS(paste0(prep, '/storms_', prep_years, '.rds'))
+tracks <- readRDS(paste0(prep, '/tracks_', prep_years, '.rds'))
+geometry <- readRDS(paste0(prep, '/geometry_', prep_years, '.rds'))
+land <- rnaturalearth::ne_countries(scale = 'medium', returnclass = 'sf') %>%
+  st_geometry()
+logo <- grid::rasterGrob(png::readPNG(logo_file), interpolate = TRUE)
+
+# ---- example storm: its track and the ADM2 units near the track ----
+
+sid <- storms$STORM_ID[storms$STORM_NAME == case_storm]
+track <- tracks %>% filter(STORM_ID == sid) %>% arrange(ISO_TIME)
+units <- geometry %>%
+  inner_join(pairs %>% filter(STORM_ID == sid, dist_km <= frame_km),
+             by = 'ADM2_ID') %>%
+  mutate(max_wind_ms = coalesce(max_wind_ms, 0),
+         flood_prop_pop = coalesce(flood_prop_pop, 0))
+
+# ---- maps: one per exposure metric, with the storm track on top ----
+
+maps <- tribble(
+  ~x,   ~y,   ~label,          ~column,          ~ramp,
+  6.53, 2.18, 'Distance',      'dist_km',        grey,
+  7.72, 2.18, 'Wind',          'max_wind_ms',    blue,
+  6.53, 0.48, 'Precipitation', 'rain_mm',        green,
+  7.72, 0.48, 'Flood',         'flood_prop_pop', purple
 )
+
+p_maps <- list()
+for (i in seq_len(nrow(maps))) {
+  p_maps[[i]] <- ggplot() +
+    geom_sf(data = land, fill = 'grey93', colour = NA) +
+    geom_sf(data = units, aes(fill = .data[[maps$column[i]]]), colour = NA) +
+    scale_fill_gradientn(colours = maps$ramp[[i]]) +
+    geom_path(data = track, aes(LON, LAT), linewidth = 0.4) +
+    coord_sf(xlim = case_extent[1:2], ylim = case_extent[3:4],
+             expand = FALSE) +
+    theme_void(base_size = 11, base_family = 'Avenir') +
+    theme(legend.position = 'none',
+          panel.border = element_rect(colour = 'black', fill = NA,
+                                      linewidth = 0.4))
+}
 
 # ---- boxes: one row per box, corners in inches ----
 
-boxes <- tribble(
-  ~xmin, ~xmax, ~ymin, ~ymax, ~fill,      ~label,
-  0.10,  1.74,  5.75,  7.65,  'white',    '',
-  1.89,  3.53,  5.75,  7.65,  'white',    '',
-  3.68,  5.32,  5.75,  7.65,  'white',    '',
-  5.47,  7.11,  5.75,  7.65,  'white',    '',
-  7.26,  8.90,  5.75,  7.65,  'white',    '',
-  0.10,  8.90,  3.65,  5.40,  fill_stage, '',
-  0.25,  3.53,  3.80,  4.90,  'white',
-  'Population-weighted centroid\nof each ADM2 unit and year',
-  3.68,  5.32,  3.80,  4.90,  'white',
-  'Distance to\nstorm track and\nmodeled wind',
-  5.47,  7.11,  3.80,  4.90,  'white',
-  'Daily\nprecipitation\nper ADM2 unit',
-  7.26,  8.75,  3.80,  4.90,  'white',
-  'Flood polygons\noverlaid on\nADM2 units',
-  0.10,  8.90,  2.35,  3.30,  fill_stage,
-  paste0('G-TROPIC dataset on Harvard Dataverse\n',
-         'Historical dataset (1980 to the last complete year) and ',
-         'current-year dataset (updated weekly)\n',
-         'Versioned Parquet tables with a machine-readable codebook'),
-  0.10,  8.90,  1.05,  2.00,  fill_stage,
-  paste0('gtropic R package\n',
-         'gtropic_data() retrieves, filters, and links the tables to each ',
-         'storm; gtropic_plot() maps them\n',
-         'A saved manifest replays any retrieval exactly'),
-  0.10,  8.90,  0.10,  0.70,  'white',
-  paste0('Exposure of each ADM2 unit to each storm: distance, wind, ',
-         'precipitation, flood, and population')
+src_top <- 4.25 - (0:4) * 0.858   # top edge of the five source boxes
+src_mid <- src_top - 0.359        # their centre height
+
+boxes <- bind_rows(
+  tibble(xmin = 0.10, xmax = 2.55, ymin = src_top - 0.718, ymax = src_top,
+         label = c('geoBoundaries\nADM2 boundaries',
+                   'GHS-POP\npopulation grid', 'IBTrACS\nstorm tracks',
+                   'ERA5-Land\nprecipitation',
+                   'Groundsource\nflood polygons')),
+  tribble(
+    ~xmin, ~xmax, ~ymin, ~ymax, ~label,
+    3.05,  5.95,  3.40,  4.25,  'Backend pipeline\nrebuilt weekly',
+    3.05,  5.95,  1.60,  3.08,  '',
+    3.05,  5.95,  0.10,  1.28,
+    'gtropic R package\nretrieves, links, and maps\nthe tables',
+    6.45,  8.90,  0.10,  4.25,  '')
 ) %>%
-  mutate(x = (xmin + xmax) / 2, y = (ymin + ymax) / 2,
-         # text in the full-width boxes moves right to clear the icon
-         x = if_else(xmax - xmin > 8, 4.80, x))
+  mutate(x = (xmin + xmax) / 2, y = (ymin + ymax) / 2)
 
-# ---- loose text: stage titles that sit outside or on top of a box ----
+# ---- loose text: labels that sit outside a box or beside a picture ----
 
-titles <- tribble(
-  ~x,   ~y,   ~label,
-  0.10, 7.85, 'Source data',
-  0.25, 5.15,
-  paste0('Backend pipeline, rebuilt every week in a fixed software ',
-         'environment (Docker and renv)')
-)
+titles <- bind_rows(
+  tribble(
+    ~x,    ~y,   ~hjust, ~label,
+    0.10,  4.45, 0,      'Source data',
+    4.50,  1.98, 0.5,
+    'Dataset on Harvard Dataverse\nversioned Parquet tables',
+    7.675, 3.98, 0.5,    'Exposure of each ADM2 unit'),
+  tibble(x = maps$x + map_in / 2, y = maps$y + map_in + 0.13, hjust = 0.5,
+         label = maps$label))
 
-# ---- arrows: one row per arrow, pointing down the page ----
+# ---- lines and arrows: the sources join one line that feeds the pipeline ----
+
+lines <- bind_rows(
+  tibble(x = 2.55, xend = 2.80, y = src_mid, yend = src_mid),
+  tibble(x = 2.80, xend = 2.80, y = min(src_mid), yend = max(src_mid)))
 
 arrows <- tribble(
-  ~x,   ~y,   ~yend,
-  0.92, 5.73, 5.43,
-  2.71, 5.73, 5.43,
-  4.50, 5.73, 5.43,
-  6.29, 5.73, 5.43,
-  8.08, 5.73, 5.43,
-  4.50, 3.63, 3.33,
-  4.50, 2.33, 2.03,
-  4.50, 1.03, 0.73
+  ~x,   ~xend, ~y,           ~yend,
+  2.80, 3.03,  max(src_mid), max(src_mid),
+  4.50, 4.50,  3.38,         3.10,
+  4.50, 4.50,  1.58,         1.30,
+  5.95, 6.43,  0.69,         0.69
 )
 
-# ---- icons: small line drawings, one block per icon ----
-
-ang <- tibble(a = seq(0, 2 * pi, length.out = 73))  # angles for round shapes
-
-# boundaries: an outline split into four units that meet at one point
-units_outline <- tibble(
-  x = 0.92 + c(-0.32, -0.22, 0.02, 0.30, 0.33, 0.10, -0.15),
-  y = iy + c(-0.12, 0.18, 0.22, 0.12, -0.10, -0.22, -0.20))
-units_lines <- tibble(x = 0.92, y = iy - 0.02,
-                      xend = 0.92 + c(0.02, -0.32, 0.33, 0.10),
-                      yend = iy + c(0.22, -0.12, -0.10, -0.22))
-
-# population: a grid of cells, darker where more people live
-pop_grid <- tibble(col = rep(1:4, times = 3), row = rep(1:3, each = 4),
-                   shade = c('grey95', 'grey80', 'grey90', 'grey95',
-                             'grey80', 'grey30', 'grey55', 'grey90',
-                             'grey95', 'grey70', 'grey85', 'grey95')) %>%
-  mutate(x = 2.71 + (col - 2.5) * 0.15, y = iy + (row - 2) * 0.15)
-
-# storm tracks: the cyclone symbol, an eye with two spiral arms
-eye <- ang %>% mutate(x = 4.50 + 0.09 * cos(a), y = iy + 0.09 * sin(a))
-arms <- tibble(t = rep(seq(0, 1, length.out = 30), times = 2),
-               arm = rep(1:2, each = 30)) %>%
-  mutate(a = (arm - 1) * pi + pi / 3 + 2 * t, r = 0.09 + 0.15 * t,
-         x = 4.50 + r * cos(a), y = iy + r * sin(a))
-
-# precipitation: a cloud of three circles on a flat base, with rain below
-cloud <- tibble(part = 1:3, cx = 6.29 + c(-0.13, 0.02, 0.16),
-                cy = iy + c(0.06, 0.13, 0.06), r = c(0.11, 0.15, 0.10)) %>%
-  cross_join(ang)
-rain <- tibble(x = 6.29 + c(-0.10, 0.03, 0.16), y = iy - 0.12) %>%
-  mutate(xend = x - 0.04, yend = iy - 0.24)
-
-# flood: three wavy lines
-waves <- tibble(s = rep(seq(-0.3, 0.3, length.out = 61), times = 3),
-                line = rep(1:3, each = 61)) %>%
-  mutate(x = 8.08 + s, y = iy + (line - 2) * 0.13 + 0.035 * sin(s * 10 * pi))
-
-# dataset: a cylinder, the usual drawing of a database
-drum_top <- ang %>% mutate(x = 0.70 + 0.26 * cos(a), y = 3.025 + 0.07 * sin(a))
-drum_low <- tibble(level = rep(c(2.825, 2.625), each = 37),
-                   a = rep(seq(pi, 2 * pi, length.out = 37), times = 2)) %>%
-  mutate(x = 0.70 + 0.26 * cos(a), y = level + 0.07 * sin(a))
-drum_sides <- tibble(x = c(0.44, 0.96), y = 2.625, yend = 3.025)
-
-# package: a hexagon, the usual shape of an R package logo
-hex <- tibble(a = pi / 6 + (0:5) * pi / 3) %>%
-  mutate(x = 0.70 + 0.36 * cos(a), y = 1.525 + 0.36 * sin(a))
-
-# output: a small table with a shaded header row
-table_lines <- tibble(x = c(0.45, 0.45, 0.62, 0.78),
-                      xend = c(0.95, 0.95, 0.62, 0.78),
-                      y = c(0.35, 0.46, 0.24, 0.24),
-                      yend = c(0.35, 0.46, 0.56, 0.56))
-
-# ---- draw boxes, text and arrows ----
+# ---- draw boxes, text, lines and arrows ----
 
 p <- ggplot() +
   geom_rect(data = boxes, aes(xmin = xmin, xmax = xmax, ymin = ymin,
-                              ymax = ymax, fill = fill),
+                              ymax = ymax), fill = 'white',
             colour = 'black', linewidth = 0.4) +
-  scale_fill_identity() +
   geom_text(data = boxes, aes(x = x, y = y, label = label),
             size = 11 / .pt, family = 'Avenir', lineheight = 1) +
-  geom_text(data = sources, aes(x = x, y = 6.66, label = label),
+  geom_text(data = titles, aes(x = x, y = y, label = label, hjust = hjust),
             size = 11 / .pt, family = 'Avenir', lineheight = 1) +
-  geom_text(data = sources, aes(x = x, y = 6.02, label = update),
-            size = 11 / .pt, family = 'Avenir', lineheight = 1) +
-  geom_text(data = titles, aes(x = x, y = y, label = label), hjust = 0,
-            size = 11 / .pt, family = 'Avenir') +
-  geom_segment(data = arrows, aes(x = x, xend = x, y = y, yend = yend),
+  geom_segment(data = lines, aes(x = x, xend = xend, y = y, yend = yend),
+               linewidth = 0.4) +
+  geom_segment(data = arrows, aes(x = x, xend = xend, y = y, yend = yend),
                linewidth = 0.4,
-               arrow = arrow(length = unit(0.08, 'in'), type = 'closed'))
-
-# ---- add the source icons ----
-
-p <- p +
-  geom_polygon(data = units_outline, aes(x = x, y = y), fill = 'white',
-               colour = 'black', linewidth = 0.4) +
-  geom_segment(data = units_lines, aes(x = x, y = y, xend = xend,
-                                       yend = yend), linewidth = 0.4) +
-  geom_tile(data = pop_grid, aes(x = x, y = y, fill = shade), width = 0.15,
-            height = 0.15, colour = 'black', linewidth = 0.25) +
-  geom_path(data = eye, aes(x = x, y = y), linewidth = 0.6) +
-  geom_path(data = arms, aes(x = x, y = y, group = arm), linewidth = 0.6) +
-  # the cloud is drawn in black, then again slightly smaller in white
-  geom_polygon(data = cloud, aes(x = cx + (r + 0.016) * cos(a),
-                                 y = cy + (r + 0.016) * sin(a),
-                                 group = part), fill = 'black') +
-  annotate('rect', xmin = 6.16, xmax = 6.45, ymin = iy - 0.066,
-           ymax = iy + 0.06, fill = 'black') +
-  geom_polygon(data = cloud, aes(x = cx + r * cos(a), y = cy + r * sin(a),
-                                 group = part), fill = 'white') +
-  annotate('rect', xmin = 6.16, xmax = 6.45, ymin = iy - 0.05,
-           ymax = iy + 0.06, fill = 'white') +
-  geom_segment(data = rain, aes(x = x, y = y, xend = xend, yend = yend),
-               linewidth = 0.4) +
-  geom_path(data = waves, aes(x = x, y = y, group = line), linewidth = 0.4)
-
-# ---- add the dataset, package and output icons ----
-
-p <- p +
-  geom_polygon(data = drum_top, aes(x = x, y = y), fill = 'white',
-               colour = 'black', linewidth = 0.4) +
-  geom_path(data = drum_low, aes(x = x, y = y, group = level),
-            linewidth = 0.4) +
-  geom_segment(data = drum_sides, aes(x = x, xend = x, y = y, yend = yend),
-               linewidth = 0.4) +
-  geom_polygon(data = hex, aes(x = x, y = y), fill = 'white',
-               colour = 'black', linewidth = 0.4) +
-  annotate('text', x = 0.70, y = 1.525, label = 'R', size = 11 / .pt,
-           family = 'Avenir') +
-  annotate('rect', xmin = 0.45, xmax = 0.95, ymin = 0.24, ymax = 0.56,
-           fill = 'white', colour = 'black', linewidth = 0.4) +
-  annotate('rect', xmin = 0.45, xmax = 0.95, ymin = 0.46, ymax = 0.56,
-           fill = 'grey80', colour = 'black', linewidth = 0.4) +
-  geom_segment(data = table_lines, aes(x = x, xend = xend, y = y,
-                                       yend = yend), linewidth = 0.25) +
+               arrow = arrow(length = unit(0.08, 'in'), type = 'closed')) +
   coord_fixed(xlim = c(0, fig_w), ylim = c(0, fig_h), expand = FALSE) +
   theme_void(base_size = 11, base_family = 'Avenir') +
   theme(plot.margin = margin(0, 0, 0, 0))
+
+# ---- add the logo and the maps, placed as fractions of the page ----
+
+p <- ggdraw(p) +
+  draw_grob(logo, 3.50 / fig_w, 2.37 / fig_h, 2.00 / fig_w, 0.56 / fig_h)
+for (i in seq_len(nrow(maps))) {
+  p <- p + draw_plot(p_maps[[i]], maps$x[i] / fig_w, maps$y[i] / fig_h,
+                     map_in / fig_w, map_in / fig_h)
+}
 
 # ---- save ----
 
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
 ggsave(paste0(out, '/fig_schematic.png'), p, width = fig_w, height = fig_h,
-       dpi = 300)
+       dpi = 300, bg = 'white')

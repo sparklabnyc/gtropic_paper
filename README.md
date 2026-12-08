@@ -43,3 +43,6 @@ precipitation and flood exposure
 (distance, wind, precipitation, flood) and storm basin, the storms, the ADM2 exposed
 at least once, the exposures per year and the storm exposing the most ADM2
 
+**08_fig_schematic**: schematic of the pipeline — the five source datasets, the
+backend pipeline, the Dataverse dataset, the gtropic R package and maps of
+Hurricane Helene (2024) in each exposure metric. Reads `data/gtropic_logo.png`
