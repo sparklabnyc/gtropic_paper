@@ -24,7 +24,7 @@ map_in <- 1.1                 # width and height of each map in inches
 grey <- c('#3a3a3a', '#6e6e6e', '#a3a3a3', '#cfcfcf', '#ededed')
 blue <- c('#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#1c5cab', '#0d366b')
 green <- c('#e4f1e8', '#b9ddc4', '#83c39b', '#4ba277', '#227d5c', '#0c5240')
-purple <- c('#ece7f3', '#cfc3e3', '#ad99cf', '#8a6bb5', '#6a4696', '#472a6b')
+purple <- c('#ece7f3', '#6a4696')   # no flood reported, flood reported
 pairs <- readRDS(paste0(prep, '/pairs_', prep_years, '.rds'))
 storms <- readRDS(paste0(prep, '/storms_', prep_years, '.rds'))
 tracks <- readRDS(paste0(prep, '/tracks_', prep_years, '.rds'))
@@ -41,16 +41,16 @@ units <- geometry %>%
   inner_join(pairs %>% filter(STORM_ID == sid, dist_km <= frame_km),
              by = 'ADM2_ID') %>%
   mutate(max_wind_ms = coalesce(max_wind_ms, 0),
-         flood_prop_pop = coalesce(flood_prop_pop, 0))
+         flooded = as.numeric(flood_events > 0))  # any linked flood report
 
 # ---- maps: one per exposure metric, with the storm track on top ----
 
 maps <- tribble(
-  ~x,   ~y,   ~label,          ~column,          ~ramp,
-  6.53, 2.18, 'Distance',      'dist_km',        grey,
-  7.72, 2.18, 'Wind',          'max_wind_ms',    blue,
-  6.53, 0.48, 'Precipitation', 'rain_mm',        green,
-  7.72, 0.48, 'Flood',         'flood_prop_pop', purple
+  ~x,   ~y,   ~label,          ~column,       ~ramp,
+  6.53, 2.18, 'Distance',      'dist_km',     grey,
+  7.72, 2.18, 'Wind',          'max_wind_ms', blue,
+  6.53, 0.48, 'Precipitation', 'rain_mm',     green,
+  7.72, 0.48, 'Flood',         'flooded',     purple
 )
 
 p_maps <- list()

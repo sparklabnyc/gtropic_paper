@@ -27,11 +27,11 @@ out <- 'output'               # figure folder
 eqearth <- '+proj=eqearth'  # for the wind outlines
 blue <- c('#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#1c5cab', '#0d366b')
 green <- c('#e4f1e8', '#b9ddc4', '#83c39b', '#4ba277', '#227d5c', '#0c5240')
-purple <- c('#ece7f3', '#cfc3e3', '#ad99cf', '#8a6bb5', '#6a4696', '#472a6b')
-case_ramps <- list(blue, green, purple)
-case_cols <- c('max_wind_ms', 'rain_mm', 'flood_prop_pop')
+flood_col <- '#6a4696'    # unit with a reported flood
+case_ramps <- list(blue, green)
+case_cols <- c('max_wind_ms', 'rain_mm', 'flooded')
 case_names <- c('Maximum sustained wind (m/s)', 'Precipitation (mm)',
-                'Proportion of population flooded')
+                'Flood reported')
 ring_cols <- c('34' = '#c2410c', '64' = '#1a1a1a')  # wind outlines in cases
 land_col <- '#e0ded7'
 zero_col <- '#bcc1c6'     # framed unit with none of the exposure
@@ -60,7 +60,8 @@ cs <- list()
 for (i in seq_along(case_storms)) {
   sid <- storms$STORM_ID[storms$STORM_NAME == case_storms[i]]
   sp <- pairs %>% filter(STORM_ID == sid) %>%
-    mutate(max_wind_ms = coalesce(max_wind_ms, 0))
+    mutate(max_wind_ms = coalesce(max_wind_ms, 0),
+           flooded = as.numeric(flood_events > 0))  # any linked flood report
   fr <- sp %>% filter(dist_km <= frame_km)
   cs[[i]] <- list(sp = sp, fr = fr,
                   track = tracks %>% filter(STORM_ID == sid) %>%
@@ -69,12 +70,11 @@ for (i in seq_along(case_storms)) {
 
 wind_max <- max(sapply(cs, function(x) max(x$sp$max_wind_ms)))
 rain_max <- max(sapply(cs, function(x) max(x$sp$rain_mm)))
-case_limits <- list(c(0, wind_max), c(0, rain_max), c(0, 1))
+case_limits <- list(c(0, wind_max), c(0, rain_max))
 case_breaks <- list(c(10, 20, 30, 40, wind_max),
-                    c(130, 260, 390, rain_max), c(0.25, 0.5, 0.75, 1))
+                    c(130, 260, 390, rain_max))
 case_labels <- list(c(10, 20, 30, 40, round(wind_max)),
-                    c(130, 260, 390, round(rain_max)),
-                    c(0.25, 0.5, 0.75, 1))
+                    c(130, 260, 390, round(rain_max)))
 cat('shared scales: wind 0 to', round(wind_max, 1), 'm/s, rain 0 to',
     round(rain_max), 'mm\n')
 
@@ -113,23 +113,35 @@ for (i in seq_along(case_storms)) {
   for (j in seq_along(case_cols)) {
     sel <- geometry %>% inner_join(fr, by = 'ADM2_ID') %>%
       mutate(value = .data[[case_cols[j]]])
+    fills <- if (case_cols[j] == 'flooded') {   # yes or no, two colours
+      list(geom_sf(data = sel %>% arrange(value) %>%
+                     mutate(flag = if_else(value > 0, 'Yes', 'No')),
+                   aes(fill = flag), colour = 'white', linewidth = 0.08),
+           scale_fill_manual(values = c(Yes = flood_col, No = zero_col),
+                             limits = c('Yes', 'No'), drop = FALSE,
+                             name = case_names[j],
+                             guide = guide_legend(title.position = 'top')))
+    } else {                                    # zero in gray, then a ramp
+      list(geom_sf(data = filter(sel, value <= 0), aes(fill = 'none'),
+                   colour = 'white', linewidth = 0.08),
+           scale_fill_manual(values = c(none = zero_col), limits = 'none',
+                             labels = '0', drop = FALSE, name = NULL,
+                             guide = if (j == 1) guide_legend(order = 1)
+                                     else 'none'),
+           new_scale_fill(),
+           geom_sf(data = filter(sel, value > 0), aes(fill = value),
+                   colour = 'white', linewidth = 0.08),
+           scale_fill_gradientn(colours = case_ramps[[j]],
+                                limits = case_limits[[j]],
+                                breaks = case_breaks[[j]],
+                                labels = case_labels[[j]],
+                                name = case_names[j],
+                                guide = guide_colourbar(
+                                  order = 2, title.position = 'top',
+                                  theme = bar)))
+    }
     p <- ggplot() +
-      geom_sf(data = land, fill = land_col, colour = NA) +
-      geom_sf(data = filter(sel, value <= 0), aes(fill = 'none'),
-              colour = 'white', linewidth = 0.08) +
-      scale_fill_manual(values = c(none = zero_col), limits = 'none',
-                        labels = '0', drop = FALSE, name = NULL,
-                        guide = if (j == 1) guide_legend(order = 1) else 'none') +
-      new_scale_fill() +
-      geom_sf(data = filter(sel, value > 0), aes(fill = value),
-              colour = 'white', linewidth = 0.08) +
-      scale_fill_gradientn(colours = case_ramps[[j]],
-                           limits = case_limits[[j]],
-                           breaks = case_breaks[[j]], labels = case_labels[[j]],
-                           name = case_names[j],
-                           guide = guide_colourbar(
-                             order = 2, title.position = 'top',
-                             theme = bar)) +
+      geom_sf(data = land, fill = land_col, colour = NA) + fills +
       geom_sf(data = rings[['34']], fill = NA, colour = ring_cols[['34']],
               linewidth = 0.9 / .pt) +
       geom_sf(data = rings[['64']], fill = NA, colour = ring_cols[['64']],
