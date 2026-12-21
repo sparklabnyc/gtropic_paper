@@ -1,6 +1,5 @@
 
-# Agreement of modeled wind with IBTrACS wind radii: percent of the ADM2 within
-# 500 km of a storm's track in the same band, histograms (Fig 3) and dots (S1).
+# Agreement of modeled wind with IBTrACS wind radii
 
 library(gtropic)
 library(dplyr)
@@ -11,8 +10,6 @@ library(patchwork)
 # ---- settings (edit here) ----
 
 top_n <- 10               # storms shown per basin, most ADM2 at 34 kt
-diamond_w <- 3.6          # half width of a diamond, in percent
-diamond_h <- 0.19         # half height of a diamond, in storm rows
 years <- 2002:2025        # radii are unreported before 2002
 reach_km <- 500           # study ADM2 of a storm: within this distance of it
 refresh <- FALSE          # TRUE to redo the download loop
@@ -163,8 +160,8 @@ for (b in basins$basin) {
 
   tb <- tb %>% mutate(row = as.integer(droplevels(storm)))
   diamonds <- tb %>%
-    reframe(x = pct + c(-1, 0, 1, 0) * diamond_w,
-            y = row + c(0, 1, 0, -1) * diamond_h, .by = c(STORM_ID, n_mod34))
+    reframe(x = pct + c(-1, 0, 1, 0) * 3.6,   # diamond corners around the point
+            y = row + c(0, 1, 0, -1) * 0.19, .by = c(STORM_ID, n_mod34))
   panels[[b]] <- ggplot(tb) +
     geom_segment(aes(x = lo, xend = 100, y = row, yend = row),
                  colour = 'grey85', linewidth = 0.25) +
@@ -200,7 +197,7 @@ p_radii <- wrap_plots(panels[['AL']], panels[['EP']], panels[['WP']],
 p_hist <- wrap_plots(hists[['AL']], hists[['EP']], hists[['WP']],
                      hists[['IO']], hists[['SH']], ncol = 3)
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
-ggsave(paste0(out, '/fig3_radii_agreement.png'), p_hist, width = 9,
+ggsave(paste0(out, '/radii_agreement.png'), p_hist, width = 9,
        height = 4.6, dpi = 300, bg = 'white')
-ggsave(paste0(out, '/figS1_radii_storms.png'), p_radii, width = 9,
+ggsave(paste0(out, '/radii_storms.png'), p_radii, width = 9,
        height = 6.6, dpi = 300, bg = 'white')

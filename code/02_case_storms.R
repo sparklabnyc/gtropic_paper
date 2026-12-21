@@ -197,5 +197,5 @@ p_storms <- wrap_plots(wrap_plots(row_label(case_rows[1]), p_cases[[1]],
                                   widths = c(0.06, 1, 1, 1)),
                        legend_row, ncol = 1, heights = c(6.1, 0.8))
 p <- p_storms
-ggsave(paste0(out, '/fig2_case_storms.png'), p, width = 9, height = 7.3,
+ggsave(paste0(out, '/case_storms.png'), p, width = 9, height = 7.3,
        dpi = 300, bg = 'white')

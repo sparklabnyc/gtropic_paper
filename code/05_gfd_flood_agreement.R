@@ -1,5 +1,5 @@
-# Agreement between G-TROPIC and Global Flood Database (GFD) flood exposure:
-# storms by year (a) and source (b), two mapped storms (c, d), ADM2 flooded (e).
+
+# Agreement between G-TROPIC and Global Flood Database (GFD) flood exposure
 
 library(dplyr)
 library(readr)
@@ -225,5 +225,5 @@ p_all <- wrap_elements(full = p_top) / wrap_elements(full = p_bottom) /
 # ---- save ----
 
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
-ggsave(paste0(out, '/fig5_gfd_flood_agreement.png'), p_all, width = 9,
+ggsave(paste0(out, '/gfd_flood_agreement.png'), p_all, width = 9,
        height = sum(row_in) + 0.35, dpi = 300, bg = 'white')

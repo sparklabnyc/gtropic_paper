@@ -9,9 +9,7 @@ library(ggplot2)
 
 # ---- settings (edit here) ----
 
-basin_order <- c('AL', 'EP', 'WP', 'IO', 'SH')   # order of the panels
-# ADM2 picked per basin, one per country: two, and a third in the two
-# basins with the most storms
+basin_order <- c('AL', 'EP', 'WP', 'IO', 'SH')
 per_basin <- c(AL = 2, EP = 2, WP = 3, IO = 2, SH = 3)
 min_storms <- 30          # picks: storms with complete station rain
 min_wet <- 10             # picks: of those storms, the ones at the rain cut
@@ -293,6 +291,6 @@ p <- ggplot(plot_data, aes(rain_mm, station_mm)) +
         panel.grid = element_blank(),
         plot.margin = margin(10, 16, 10, 10), aspect.ratio = 1,
         panel.spacing = unit(1.2, 'lines'))
-ggsave(paste0(out, '/fig4_rain_vs_stations.png'), p, width = 9,
+ggsave(paste0(out, '/rain_vs_stations.png'), p, width = 9,
        height = 2.9 * ceiling(nrow(labels) / 3) + 0.4,
        dpi = 300, bg = 'white')

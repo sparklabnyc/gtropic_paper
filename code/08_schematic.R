@@ -1,5 +1,5 @@
-# Schematic of the G-TROPIC pipeline: sources, pipeline, dataset, package and
-# maps of one storm. Positions are in inches on a 9 x 4.65 page.
+
+# Schematic of the G-TROPIC pipeline
 
 library(dplyr)
 library(sf)
@@ -146,5 +146,5 @@ for (i in seq_len(nrow(maps))) {
 # ---- save ----
 
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
-ggsave(paste0(out, '/fig_schematic.png'), p, width = fig_w, height = fig_h,
+ggsave(paste0(out, '/schematic.png'), p, width = fig_w, height = fig_h,
        dpi = 300, bg = 'white')

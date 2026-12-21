@@ -1,6 +1,5 @@
 
-# Agreement between distance, wind, precipitation and flood exposure: heatmaps
-# and one storm mapped in one figure.
+# Agreement between distance, wind, precipitation and flood exposure
 
 library(dplyr)
 library(tidyr)
@@ -260,5 +259,5 @@ p_both <- ggdraw() +
             width = map_w / fig_w, height = 1.5 / fig_h)
 
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
-ggsave(paste0(out, '/fig6_metric_agreement.png'), p_both, width = fig_w,
+ggsave(paste0(out, '/metric_agreement.png'), p_both, width = fig_w,
        height = fig_h, dpi = 300, bg = 'white')
